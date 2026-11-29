@@ -188,3 +188,55 @@ def explain(text, proba_fn):
 # --------------------------------------------------------------------------------------
 # Voice (Groq)
 # --------------------------------------------------------------------------------------
+def groq_key():
+    try:
+        key = st.secrets.get("GROQ_API_KEY")
+    except Exception:
+        key = None
+    return (key or os.environ.get("GROQ_API_KEY") or "").strip()
+
+
+@st.cache_resource
+def groq_client(key):
+    from openai import OpenAI
+    return OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1")
+
+
+WHISPER_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
+CHAT_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
+
+
+def transcribe(audio_bytes, filename):
+    client, last = groq_client(groq_key()), None
+    for m in WHISPER_MODELS:
+        try:
+            return client.audio.transcriptions.create(model=m, file=(filename, audio_bytes), language="ur").text.strip()
+        except Exception as e:      # model retired or temporary error: try the next one
+            last = e
+    raise RuntimeError(f"Speech recognition failed: {last}")
+
+
+def to_roman_urdu(text):
+    letters = [c for c in text if c.isalpha()]
+    if not letters or sum(c.isascii() for c in letters) / len(letters) > 0.7:
+        return text                       # already Roman Urdu / English
+    client, last = groq_client(groq_key()), None
+    for m in CHAT_MODELS:
+        try:
+            r = client.chat.completions.create(
+                model=m, temperature=0, max_tokens=1024,
+                messages=[{"role": "system", "content": "Transliterate the user's Urdu text into Roman Urdu, the way "
+                           "Pakistanis type on WhatsApp (e.g. 'main bohat khush hoon'). Keep English words as they "
+                           "are. Output ONLY the transliteration."},
+                          {"role": "user", "content": text}])
+            out = (r.choices[0].message.content or "").strip()
+            if out:
+                return out
+        except Exception as e:
+            last = e
+    raise RuntimeError(f"Transliteration failed: {last}")
+
+
+# --------------------------------------------------------------------------------------
+# Page
+# --------------------------------------------------------------------------------------
