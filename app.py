@@ -1329,7 +1329,10 @@ def render_result(text, key_prefix):
 # Inject CSS + Landing page HTML
 # --------------------------------------------------------------------------------------
 st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
-st.markdown(LANDING_HTML, unsafe_allow_html=True)
+# Strip blank lines from LANDING_HTML so Streamlit's markdown parser never
+# sees "blank line + 4-space indent" (which it mis-reads as a code block).
+import re as _re
+st.markdown(_re.sub(r'\n[ \t]*\n', '\n', LANDING_HTML), unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------------------
 # App section anchor + header
