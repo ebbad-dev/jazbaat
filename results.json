@@ -1,0 +1,12 @@
+{
+  "table": [
+    {"Approach": "Fine-tuned XLM-RoBERTa-base", "Family": "Fine-tuned transformer", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.9660, "Macro F1": 0.9660},
+    {"Approach": "TF-IDF (word 1-2 + char 3-5) + Linear SVM", "Family": "TF-IDF + ML", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.9269, "Macro F1": 0.9268},
+    {"Approach": "TF-IDF (word 1-2 + char 3-5) + Logistic Regression (app backup)", "Family": "TF-IDF + ML", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.9191, "Macro F1": 0.9191},
+    {"Approach": "TF-IDF (word 1-2 + char 3-5) + Random Forest", "Family": "TF-IDF + ML", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.8714, "Macro F1": 0.8720},
+    {"Approach": "TF-IDF (word uni-grams, course baseline) + Linear SVM", "Family": "TF-IDF + ML", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.8703, "Macro F1": 0.8705},
+    {"Approach": "TF-IDF (word 1-2 + char 3-5) + Naive Bayes", "Family": "TF-IDF + ML", "Evaluated on": "Full test set (2,792)", "Accuracy": 0.8596, "Macro F1": 0.8587},
+    {"Approach": "Zero-shot mDeBERTa-v3 (no training)", "Family": "Pre-trained transformer", "Evaluated on": "Benchmark subset (350)", "Accuracy": 0.3571, "Macro F1": 0.3231}
+  ],
+  "note": "10-fold cross validation (TF-IDF word 1-2 + char 3-5): Linear SVM macro F1 0.929 ± 0.004, Logistic Regression 0.918 ± 0.004, Naive Bayes 0.856 ± 0.009. LLM (Groq API) results will be added after the notebook's Step 11 is run."
+}
