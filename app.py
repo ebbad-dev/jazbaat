@@ -416,6 +416,12 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   align-items: center;
   justify-content: center;
   gap: 0.9rem;
+  /* CSS fallback: always auto-dismiss after 2.5s regardless of JS */
+  animation: splashExit 0.52s cubic-bezier(0.4,0,0.2,1) forwards 2.5s;
+}
+@keyframes splashExit {
+  0%   { opacity: 1; transform: scale(1);    visibility: visible; }
+  100% { opacity: 0; transform: scale(1.03); visibility: hidden;  pointer-events: none; }
 }
 #jz-splash-logo { width: 68px; height: 68px; }
 #jz-splash-logo path {
@@ -924,47 +930,52 @@ LANDING_HTML = """
 """
 
 # --------------------------------------------------------------------------------------
-# JS Initialisation (loaded after landing HTML is in the DOM)
+# JS Initialisation via components.v1.html (creates a real iframe — scripts execute)
+# All DOM access uses window.parent.document to reach the main Streamlit page.
 # --------------------------------------------------------------------------------------
-INIT_SCRIPT = """
+INIT_JS = """
 <script>
+/*
+ * This script runs inside a st.components.v1.html() iframe.
+ * window.parent gives access to the real Streamlit page DOM.
+ * pd  = parent document
+ * ps  = parent sessionStorage
+ * pw  = parent window
+ */
 (function() {
+  var pw = window.parent;
+  var pd = pw.document;
+  var ps = pw.sessionStorage;
 
   /* =========================================================
-     PHASE 1 — Splash & hero reveal (NO CDN dependency).
-     Runs on every script execution so Streamlit re-renders
-     don't leave the splash stuck on screen.
+     PHASE 1 — Splash & hero (no CDN needed, runs every render)
      ========================================================= */
   function dismissSplash() {
-    var splash = document.getElementById('jz-splash');
+    var splash = pd.getElementById('jz-splash');
     if (!splash) { revealHero(0); return; }
-    var already = sessionStorage.getItem('_jz_splash');
-    if (already) {
-      splash.style.display = 'none';
+    if (ps.getItem('_jz_s')) {
+      // Already seen — hide immediately (Streamlit re-render)
+      splash.style.cssText = 'display:none!important';
       revealHero(0);
     } else {
-      sessionStorage.setItem('_jz_splash', '1');
+      ps.setItem('_jz_s', '1');
+      // CSS animation auto-dismisses at 2.5s; JS also drives it for extra control
       setTimeout(function() {
         splash.style.transition = 'opacity 0.52s ease, transform 0.52s ease';
         splash.style.opacity = '0';
         splash.style.transform = 'scale(1.03)';
         setTimeout(function() {
-          if (splash.parentNode) splash.parentNode.removeChild(splash);
+          splash.style.cssText = 'display:none!important';
         }, 540);
       }, 2400);
-      revealHero(2600);
+      revealHero(2650);
     }
-    // Absolute failsafe — splash gone by 5 s no matter what
-    setTimeout(function() {
-      var s = document.getElementById('jz-splash');
-      if (s) { s.style.opacity = '0'; setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 300); }
-    }, 5000);
   }
 
   function revealHero(delay) {
     setTimeout(function() {
-      var hc = document.querySelector('.jz-hero-content');
-      var hv = document.querySelector('.jz-hero-visual');
+      var hc = pd.querySelector('.jz-hero-content');
+      var hv = pd.querySelector('.jz-hero-visual');
       if (hc) {
         hc.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
         hc.style.opacity = '1'; hc.style.transform = 'translateY(0)';
@@ -981,18 +992,17 @@ INIT_SCRIPT = """
   dismissSplash();
 
   /* =========================================================
-     PHASE 2 — CDN-dependent enhancements.
-     Guard prevents double-init on Streamlit re-renders.
+     PHASE 2 — CDN enhancements (once per page load)
      ========================================================= */
-  if (window._jzInited) return;
-  window._jzInited = true;
+  if (pw._jzInited) return;
+  pw._jzInited = true;
 
   function loadScript(src, cb) {
-    var s = document.createElement('script');
-    s.src = src; s.async = false;
+    var s = pd.createElement('script');
+    s.src = src;
     s.onload = cb || function(){};
-    s.onerror = function(){ if(cb) cb(); };   // skip gracefully on CDN fail
-    document.head.appendChild(s);
+    s.onerror = function(){ if (cb) cb(); };
+    pd.head.appendChild(s);
   }
 
   loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js', function() {
@@ -1006,73 +1016,65 @@ INIT_SCRIPT = """
   });
 
   function initEnhancements() {
-    // ---- 3. Custom cursor ----
-    var dot = document.getElementById('jz-cursor-dot');
-    var ring = document.getElementById('jz-cursor-ring');
+    // ---- Custom cursor ----
+    var dot  = pd.getElementById('jz-cursor-dot');
+    var ring = pd.getElementById('jz-cursor-ring');
     if (dot && ring) {
       var mx = -100, my = -100, rx = -100, ry = -100;
-      document.addEventListener('mousemove', function(e) {
+      pd.addEventListener('mousemove', function(e) {
         mx = e.clientX; my = e.clientY;
-        dot.style.transform = 'translate3d(' + (mx - 4) + 'px,' + (my - 4) + 'px,0)';
+        dot.style.transform = 'translate3d(' + (mx-4) + 'px,' + (my-4) + 'px,0)';
       });
-      function lerp(a, b, n) { return a + (b - a) * n; }
+      function lerp(a,b,n){ return a+(b-a)*n; }
       function animCursor() {
         rx = lerp(rx, mx, 0.11); ry = lerp(ry, my, 0.11);
-        ring.style.transform = 'translate3d(' + (rx - 18) + 'px,' + (ry - 18) + 'px,0)';
-        requestAnimationFrame(animCursor);
+        ring.style.transform = 'translate3d(' + (rx-18) + 'px,' + (ry-18) + 'px,0)';
+        pw.requestAnimationFrame(animCursor);
       }
       animCursor();
-      document.addEventListener('mouseover', function(e) {
-        if (e.target && e.target.closest) {
-          if (e.target.closest('a,button,.jz-cta,[data-tilt],.stButton')) ring.classList.add('hovering');
-        }
+      pd.addEventListener('mouseover', function(e) {
+        if (e.target && e.target.closest && e.target.closest('a,button,.jz-cta,[data-tilt],.stButton'))
+          ring.classList.add('hovering');
       });
-      document.addEventListener('mouseout', function(e) {
-        if (e.target && e.target.closest) {
-          if (e.target.closest('a,button,.jz-cta,[data-tilt],.stButton')) ring.classList.remove('hovering');
-        }
+      pd.addEventListener('mouseout', function(e) {
+        if (e.target && e.target.closest && e.target.closest('a,button,.jz-cta,[data-tilt],.stButton'))
+          ring.classList.remove('hovering');
       });
     }
 
-    // ---- 4. Text scramble ----
-    var scrambleEl = document.querySelector('.jz-scramble');
+    // ---- Text scramble ----
+    var scrambleEl = pd.querySelector('.jz-scramble');
     if (scrambleEl) {
-      var originalText = scrambleEl.getAttribute('data-text') || scrambleEl.textContent;
+      var orig  = scrambleEl.getAttribute('data-text') || scrambleEl.textContent;
       var chars = 'ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz';
       var frame = 0, total = 30;
       function doScramble() {
-        if (frame >= total) { scrambleEl.textContent = originalText; return; }
-        var progress = frame / total;
-        var revealed = Math.floor(progress * originalText.length);
-        var out = '';
-        for (var i = 0; i < originalText.length; i++) {
-          out += (i < revealed) ? originalText[i] : chars[Math.floor(Math.random() * chars.length)];
-        }
+        if (frame >= total) { scrambleEl.textContent = orig; return; }
+        var prog = frame / total, rev = Math.floor(prog * orig.length), out = '';
+        for (var i = 0; i < orig.length; i++)
+          out += (i < rev) ? orig[i] : chars[Math.floor(Math.random()*chars.length)];
         scrambleEl.textContent = out; frame++;
-        setTimeout(doScramble, 36);
+        pw.setTimeout(doScramble, 36);
       }
-      var splashAlready = sessionStorage.getItem('_jz_splash');
-      setTimeout(doScramble, splashAlready ? 400 : 2850);
+      pw.setTimeout(doScramble, ps.getItem('_jz_s') ? 300 : 2850);
     }
 
-    // ---- 5. Mouse-reactive hero gradient ----
-    var hero = document.querySelector('.jz-hero');
+    // ---- Mouse-reactive hero gradient ----
+    var hero = pd.querySelector('.jz-hero');
     if (hero) {
-      document.addEventListener('mousemove', function(e) {
-        hero.style.setProperty('--mouse-x', (e.clientX / window.innerWidth * 100).toFixed(1) + '%');
-        hero.style.setProperty('--mouse-y', (e.clientY / window.innerHeight * 100).toFixed(1) + '%');
+      pd.addEventListener('mousemove', function(e) {
+        hero.style.setProperty('--mouse-x', (e.clientX/pw.innerWidth*100).toFixed(1)+'%');
+        hero.style.setProperty('--mouse-y', (e.clientY/pw.innerHeight*100).toFixed(1)+'%');
       });
     }
 
-    // ---- 6. Magnetic CTA ----
-    var cta = document.querySelector('.jz-cta');
+    // ---- Magnetic CTA ----
+    var cta = pd.querySelector('.jz-cta');
     if (cta) {
       cta.addEventListener('mousemove', function(e) {
         var r = cta.getBoundingClientRect();
-        var dx = (e.clientX - (r.left + r.width / 2)) * 0.26;
-        var dy = (e.clientY - (r.top + r.height / 2)) * 0.26;
         cta.style.transition = 'transform 0.09s ease,background 0.2s,box-shadow 0.2s';
-        cta.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        cta.style.transform = 'translate3d('+((e.clientX-(r.left+r.width/2))*0.26)+'px,'+((e.clientY-(r.top+r.height/2))*0.26)+'px,0)';
       });
       cta.addEventListener('mouseleave', function() {
         cta.style.transition = 'transform 0.48s cubic-bezier(0.34,1.56,0.64,1),background 0.2s,box-shadow 0.2s';
@@ -1080,62 +1082,64 @@ INIT_SCRIPT = """
       });
     }
 
-    // ---- 7. vanilla-tilt ----
-    if (typeof VanillaTilt !== 'undefined') {
-      VanillaTilt.init(document.querySelectorAll('.jz-tilt-card'), { max:10, speed:420, glare:true, 'max-glare':0.1, scale:1.02 });
-      VanillaTilt.init(document.querySelectorAll('.jz-step-card[data-tilt]'), { max:5, speed:600, glare:false, scale:1.01 });
+    // ---- vanilla-tilt ----
+    var VT = pw.VanillaTilt;
+    if (VT) {
+      VT.init(pd.querySelectorAll('.jz-tilt-card'), { max:10, speed:420, glare:true, 'max-glare':0.1, scale:1.02 });
+      VT.init(pd.querySelectorAll('.jz-step-card[data-tilt]'), { max:5, speed:600, glare:false, scale:1.01 });
     }
 
-    // ---- 8. Lenis smooth scroll ----
-    if (typeof Lenis !== 'undefined') {
-      var lenis = new Lenis({ duration: 1.25, easing: function(t){ return 1 - Math.pow(1-t, 4); } });
-      function raf(t) { lenis.raf(t); requestAnimationFrame(raf); }
-      requestAnimationFrame(raf);
+    // ---- Lenis smooth scroll ----
+    var Lenis = pw.Lenis;
+    if (Lenis) {
+      var lenis = new Lenis({ duration:1.25, easing:function(t){ return 1-Math.pow(1-t,4); } });
+      function raf(t){ lenis.raf(t); pw.requestAnimationFrame(raf); }
+      pw.requestAnimationFrame(raf);
     }
 
-    // ---- 9. GSAP ScrollTrigger ----
-    if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
-      gsap.registerPlugin(ScrollTrigger);
+    // ---- GSAP ScrollTrigger ----
+    var gsap = pw.gsap, ST = pw.ScrollTrigger;
+    if (gsap && ST) {
+      gsap.registerPlugin(ST);
 
-      gsap.from('.jz-step-card', {
-        scrollTrigger: { trigger: '.jz-steps', start: 'top 82%' },
-        y: 38, opacity: 0, duration: 0.65, stagger: 0.12, ease: 'power2.out'
+      gsap.from(pd.querySelectorAll('.jz-step-card'), {
+        scrollTrigger: { trigger: pd.querySelector('.jz-steps'), start: 'top 82%', scroller: pw.document.documentElement },
+        y:38, opacity:0, duration:0.65, stagger:0.12, ease:'power2.out'
       });
 
-      gsap.from('.jz-stat', {
+      gsap.from(pd.querySelectorAll('.jz-stat'), {
         scrollTrigger: {
-          trigger: '.jz-stats-wrap', start: 'top 85%',
+          trigger: pd.querySelector('.jz-stats-wrap'), start:'top 85%', scroller: pw.document.documentElement,
           onEnter: function() {
-            document.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
+            pd.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
               var target = parseFloat(el.getAttribute('data-count'));
               var suffix = el.getAttribute('data-suffix') || '';
-              var isDecimal = target % 1 !== 0;
-              var dur = 1600, startT = null;
+              var isDecimal = target%1!==0, dur=1600, startT=null;
               function countUp(ts) {
-                if (!startT) startT = ts;
-                var prog = Math.min((ts - startT) / dur, 1);
-                var eased = 1 - Math.pow(1 - prog, 3);
-                el.textContent = (isDecimal ? (eased * target).toFixed(1) : Math.floor(eased * target)) + suffix;
-                if (prog < 1) requestAnimationFrame(countUp);
+                if (!startT) startT=ts;
+                var prog = Math.min((ts-startT)/dur,1), eased = 1-Math.pow(1-prog,3);
+                el.textContent = (isDecimal?(eased*target).toFixed(1):Math.floor(eased*target))+suffix;
+                if (prog<1) pw.requestAnimationFrame(countUp);
               }
-              requestAnimationFrame(countUp);
+              pw.requestAnimationFrame(countUp);
             });
           }
         },
-        y: 18, opacity: 0, duration: 0.5, stagger: 0.08
+        y:18, opacity:0, duration:0.5, stagger:0.08
       });
 
-      var pb = document.getElementById('jz-progress');
+      var pb = pd.getElementById('jz-progress');
       if (pb) {
-        ScrollTrigger.create({
-          start: 'top top', end: 'bottom bottom',
-          onUpdate: function(self) { pb.style.width = (self.progress * 100) + '%'; }
+        ST.create({
+          scroller: pw.document.documentElement,
+          start:'top top', end:'bottom bottom',
+          onUpdate: function(self){ pb.style.width=(self.progress*100)+'%'; }
         });
       }
 
-      gsap.from('.jz-app-header', {
-        scrollTrigger: { trigger: '#jz-app-section', start: 'top 88%' },
-        y: 22, opacity: 0, duration: 0.6, ease: 'power2.out'
+      gsap.from(pd.querySelector('.jz-app-header'), {
+        scrollTrigger: { trigger: pd.getElementById('jz-app-section'), start:'top 88%', scroller: pw.document.documentElement },
+        y:22, opacity:0, duration:0.6, ease:'power2.out'
       });
     }
   }
@@ -1507,7 +1511,7 @@ st.markdown("""
 # --------------------------------------------------------------------------------------
 # JS init (injected after all HTML is in the DOM)
 # --------------------------------------------------------------------------------------
-st.markdown(INIT_SCRIPT, unsafe_allow_html=True)
+st.components.v1.html(INIT_JS, height=0)
 
 # --------------------------------------------------------------------------------------
 # Sidebar feedback summary
