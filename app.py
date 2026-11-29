@@ -260,17 +260,17 @@ GLOBAL_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;500;700&family=Baloo+2:wght@500;700;800&display=swap');
 
 :root {
-  --bg: #F8F5F0;
-  --ink: #1E1C2E;
-  --slate: #6E7889;
-  --accent: #A0695F;
-  --sage: #6B8F8A;
-  --surface: #FFFFFF;
-  --border: #E8E4DD;
-  --muted: #9B9AAA;
-  --radius-sm: 12px;
-  --radius-md: 20px;
-  --radius-lg: 28px;
+  --bg: #0D0E14;
+  --ink: #E8E4DC;
+  --slate: #9B9CB8;
+  --accent: #D4915A;
+  --sage: #68A89F;
+  --surface: #14151D;
+  --border: #1E2033;
+  --muted: #565770;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
 }
 
 /* ---- Streamlit chrome ---- */
@@ -278,6 +278,7 @@ html, body, [data-testid="stAppViewContainer"] {
   background-color: var(--bg) !important;
   font-family: 'Plus Jakarta Sans', sans-serif !important;
   cursor: none !important;
+  color-scheme: dark !important;
 }
 #MainMenu, header[data-testid="stHeader"], footer,
 [data-testid="stToolbar"], [data-testid="stDecoration"],
@@ -289,12 +290,12 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 /* ---- Typography overrides ---- */
 h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', sans-serif !important; color: var(--ink) !important; }
-p, label, div, span { font-family: 'Plus Jakarta Sans', sans-serif; }
+p, label, div, span { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--ink); }
 [data-testid="stSidebar"] {
   background: var(--surface) !important;
   border-right: 1px solid var(--border) !important;
 }
-[data-testid="stSidebar"] * { font-family: 'Plus Jakarta Sans', sans-serif !important; }
+[data-testid="stSidebar"] * { font-family: 'Plus Jakarta Sans', sans-serif !important; color: var(--ink) !important; }
 [data-testid="stSidebar"] .stRadio label { font-size: 0.95rem !important; color: var(--ink) !important; }
 [data-testid="stSidebar"] h3 { font-size: 1rem !important; font-weight: 700 !important; }
 
@@ -311,13 +312,13 @@ p, label, div, span { font-family: 'Plus Jakarta Sans', sans-serif; }
 }
 .stTextArea textarea:focus {
   border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px rgba(160,105,95,0.12) !important;
+  box-shadow: 0 0 0 3px rgba(212,145,90,0.15) !important;
   outline: none !important;
 }
 .stTextArea label { font-size: 0.82rem !important; font-weight: 600 !important; color: var(--muted) !important; letter-spacing: 0.06em !important; text-transform: uppercase !important; }
 button[kind="primary"] {
   background: var(--accent) !important;
-  border-radius: 100px !important;
+  border-radius: 10px !important;
   font-family: 'Plus Jakarta Sans', sans-serif !important;
   font-weight: 700 !important;
   font-size: 0.95rem !important;
@@ -326,18 +327,19 @@ button[kind="primary"] {
   transition: background 0.2s, transform 0.15s, box-shadow 0.2s !important;
 }
 button[kind="primary"]:hover {
-  background: #8B5A51 !important;
+  background: #C07A42 !important;
   transform: translateY(-1px) !important;
-  box-shadow: 0 6px 20px rgba(160,105,95,0.35) !important;
+  box-shadow: 0 6px 20px rgba(212,145,90,0.4) !important;
 }
 button[kind="secondary"] {
-  border-radius: 100px !important;
+  border-radius: 10px !important;
   font-family: 'Plus Jakarta Sans', sans-serif !important;
   font-weight: 500 !important;
   font-size: 0.85rem !important;
   border-color: var(--border) !important;
   color: var(--slate) !important;
   transition: all 0.2s !important;
+  background: transparent !important;
 }
 button[kind="secondary"]:hover { border-color: var(--accent) !important; color: var(--accent) !important; }
 .stTabs [data-baseweb="tab-list"] {
@@ -353,6 +355,7 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   font-weight: 500 !important;
   font-size: 0.95rem !important;
   color: var(--slate) !important;
+  background: transparent !important;
   padding: 0.65rem 1.3rem !important;
   transition: color 0.2s !important;
 }
@@ -360,19 +363,21 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   color: var(--accent) !important;
   border-bottom: 2px solid var(--accent) !important;
   font-weight: 700 !important;
+  background: transparent !important;
 }
-.stDataFrame { border-radius: var(--radius-md) !important; overflow: hidden !important; border: 1px solid var(--border) !important; }
+.stDataFrame { border-radius: var(--radius-md) !important; overflow: hidden !important; border: 1px solid var(--border) !important; background: var(--surface) !important; }
 .stAlert { border-radius: var(--radius-md) !important; }
 .stCaption { color: var(--muted) !important; font-size: 0.82rem !important; }
-.stDownloadButton button { border-radius: 100px !important; font-family: 'Plus Jakarta Sans', sans-serif !important; }
+.stDownloadButton button { border-radius: 10px !important; font-family: 'Plus Jakarta Sans', sans-serif !important; }
 .stToggle { accent-color: var(--accent) !important; }
-.stSelectbox [data-baseweb="select"] > div { border-radius: var(--radius-md) !important; border-color: var(--border) !important; }
+.stSelectbox [data-baseweb="select"] > div { border-radius: var(--radius-md) !important; border-color: var(--border) !important; background: var(--surface) !important; }
+.stMarkdown p { color: var(--slate) !important; }
 
 /* ---- Custom cursor ---- */
 * { cursor: none !important; }
 #jz-cursor-dot {
   position: fixed; top: 0; left: 0;
-  width: 8px; height: 8px;
+  width: 6px; height: 6px;
   background: var(--accent);
   border-radius: 50%;
   pointer-events: none;
@@ -382,8 +387,8 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 }
 #jz-cursor-ring {
   position: fixed; top: 0; left: 0;
-  width: 36px; height: 36px;
-  border: 1.5px solid rgba(160,105,95,0.55);
+  width: 32px; height: 32px;
+  border: 1px solid rgba(212,145,90,0.4);
   border-radius: 50%;
   pointer-events: none;
   z-index: 99998;
@@ -392,9 +397,9 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   transition: width 0.3s ease, height 0.3s ease, border-color 0.3s ease, background 0.3s ease;
 }
 #jz-cursor-ring.hovering {
-  width: 54px; height: 54px;
+  width: 50px; height: 50px;
   border-color: var(--accent);
-  background: rgba(160,105,95,0.07);
+  background: rgba(212,145,90,0.08);
 }
 
 /* ---- Scroll progress ---- */
@@ -409,7 +414,7 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 /* ---- Splash ---- */
 #jz-splash {
   position: fixed; inset: 0;
-  background: var(--bg);
+  background: #090A10;
   z-index: 99990;
   display: flex;
   flex-direction: column;
@@ -417,44 +422,68 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   justify-content: center;
   gap: 0.9rem;
   /* CSS fallback: always auto-dismiss after 3.2s regardless of JS */
-  animation: splashExit 0.52s cubic-bezier(0.4,0,0.2,1) forwards 3.2s;
+  animation: splashExit 0.6s cubic-bezier(0.4,0,0.2,1) forwards 3.2s;
 }
 @keyframes splashExit {
   0%   { opacity: 1; transform: scale(1);    visibility: visible; }
-  100% { opacity: 0; transform: scale(1.03); visibility: hidden;  pointer-events: none; }
+  100% { opacity: 0; transform: scale(1.04); visibility: hidden;  pointer-events: none; }
 }
-#jz-splash-logo { width: 68px; height: 68px; }
+#jz-splash-logo { width: 72px; height: 72px; }
 #jz-splash-logo path {
   stroke-dasharray: 500;
   stroke-dashoffset: 500;
   animation: drawLogo 1.1s cubic-bezier(0.4,0,0.2,1) forwards 0.15s;
 }
+#jz-splash-logo circle {
+  opacity: 0;
+  animation: splashFade 0.3s ease forwards 0.9s;
+}
 @keyframes drawLogo { to { stroke-dashoffset: 0; } }
 #jz-splash-word {
   font-family: 'Baloo 2', sans-serif;
-  font-size: 2.2rem; font-weight: 800; color: var(--ink);
-  opacity: 0; transform: translateY(10px);
-  animation: splashUp 0.45s ease forwards 0.65s;
+  font-size: 2.4rem; font-weight: 800; color: #E8E4DC;
+  opacity: 0; transform: translateY(12px);
+  animation: splashUp 0.5s cubic-bezier(0.22,1,0.36,1) forwards 0.65s;
+  letter-spacing: -0.02em;
 }
 #jz-splash-urdu {
   font-family: 'Noto Nastaliq Urdu', serif;
-  font-size: 1.25rem; color: var(--slate);
+  font-size: 1.25rem; color: #D4915A;
   opacity: 0; direction: rtl;
-  animation: splashFade 0.4s ease forwards 1.05s;
+  animation: splashFade 0.4s ease forwards 1.1s;
 }
 #jz-splash-dot {
-  width: 6px; height: 6px; border-radius: 50%;
+  width: 5px; height: 5px; border-radius: 50%;
   background: var(--accent); opacity: 0;
-  animation: splashFade 0.3s ease forwards 1.5s, dotLoop 1s ease-in-out 1.5s infinite alternate;
+  animation: splashFade 0.3s ease forwards 1.6s, dotLoop 1.1s ease-in-out 1.6s infinite alternate;
 }
 @keyframes splashUp { to { opacity: 1; transform: translateY(0); } }
 @keyframes splashFade { to { opacity: 1; } }
-@keyframes dotLoop { to { opacity: 0.25; transform: scale(0.7); } }
+@keyframes dotLoop { to { opacity: 0.2; transform: scale(0.65); } }
+
+/* ---- Word reveal animation ---- */
+@keyframes jzWordUp {
+  from { opacity: 0; transform: translateY(28px); filter: blur(6px); }
+  to   { opacity: 1; transform: translateY(0);    filter: blur(0);   }
+}
+.jz-wr {
+  display: inline-block;
+  animation: jzWordUp 0.65s cubic-bezier(0.22,1,0.36,1) both;
+}
+/* When splash is skipped (re-render) — show immediately */
+.jz-instant .jz-wr, .jz-instant .jz-badge {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
 
 /* ---- Hero ---- */
 .jz-hero {
   min-height: 100vh;
-  display: flex; align-items: center;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
   padding: 7rem 5vw 5rem;
   position: relative; overflow: hidden;
   background: var(--bg);
@@ -463,180 +492,120 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-hero::before {
   content: '';
   position: absolute; inset: 0;
-  background: radial-gradient(ellipse 55% 55% at var(--mouse-x) var(--mouse-y), rgba(160,105,95,0.08) 0%, transparent 70%);
+  background: radial-gradient(ellipse 60% 60% at var(--mouse-x) var(--mouse-y), rgba(212,145,90,0.07) 0%, transparent 65%);
   pointer-events: none;
-  transition: background 0.25s ease;
+  transition: background 0.3s ease;
 }
 .jz-noise {
-  position: absolute; inset: 0; opacity: 0.028; pointer-events: none;
+  position: absolute; inset: 0; opacity: 0.04; pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
-.jz-hero-inner {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 4rem; align-items: center;
-  max-width: 1300px; margin: 0 auto; width: 100%;
+/* Large faded Urdu background word */
+.jz-hero-bg {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Noto Nastaliq Urdu', serif;
+  font-size: clamp(14rem, 28vw, 26rem);
+  color: rgba(212,145,90,0.045);
+  pointer-events: none; user-select: none;
+  z-index: 0; line-height: 1;
+  direction: rtl;
 }
-.jz-hero-content { opacity: 1; transform: translateY(0); }
+.jz-hero-content {
+  position: relative; z-index: 1;
+  max-width: 820px; width: 100%;
+}
 .jz-badge {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  background: rgba(160,105,95,0.09); color: var(--accent);
-  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
-  text-transform: uppercase; padding: 0.38rem 0.75rem;
-  border-radius: 6px; margin-bottom: 1.6rem;
-  border: 1px solid rgba(160,105,95,0.18);
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: rgba(212,145,90,0.1); color: var(--accent);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em;
+  text-transform: uppercase; padding: 0.4rem 0.9rem;
+  border-radius: 6px; margin-bottom: 1.8rem;
+  border: 1px solid rgba(212,145,90,0.22);
+  animation: jzWordUp 0.65s cubic-bezier(0.22,1,0.36,1) both;
+  animation-delay: 3.3s;
 }
 .jz-badge::before {
-  content: ''; width: 6px; height: 6px;
+  content: ''; width: 5px; height: 5px;
   background: var(--accent); border-radius: 50%;
-  animation: badgePulse 2.2s ease-in-out infinite;
+  animation: badgePulse 2.4s ease-in-out infinite;
 }
 @keyframes badgePulse {
   0%,100% { opacity:1; transform:scale(1); }
-  50% { opacity:0.35; transform:scale(0.75); }
+  50% { opacity:0.3; transform:scale(0.7); }
 }
 .jz-headline {
   font-family: 'Plus Jakarta Sans', sans-serif !important;
-  font-size: clamp(2.9rem, 5.2vw, 5rem) !important;
-  font-weight: 800 !important; line-height: 1.08 !important;
-  color: var(--ink) !important; letter-spacing: -0.025em !important;
-  margin: 0 0 0.7rem !important;
+  font-size: clamp(3.2rem, 6vw, 6rem) !important;
+  font-weight: 800 !important; line-height: 1.04 !important;
+  color: var(--ink) !important; letter-spacing: -0.03em !important;
+  margin: 0 0 0.9rem !important;
 }
-.jz-scramble { color: var(--accent); }
+.jz-accent-word { color: var(--accent); }
 .jz-urdu-line {
   font-family: 'Noto Nastaliq Urdu', serif;
-  font-size: 1.45rem; color: var(--sage);
-  line-height: 2.1; direction: rtl; margin: 0 0 1rem !important;
+  font-size: 1.5rem; color: var(--sage);
+  line-height: 2.2; direction: rtl; margin: 0 0 1.1rem !important;
 }
 .jz-hero-body {
-  font-size: 1.08rem; color: var(--slate);
-  line-height: 1.72; max-width: 48ch; margin: 0 0 2.2rem !important;
+  font-size: 1.1rem; color: var(--slate);
+  line-height: 1.75; max-width: 56ch; margin: 0 auto 2.4rem !important;
+}
+.jz-hero-ctas {
+  display: flex; align-items: center; justify-content: center;
+  flex-wrap: wrap; gap: 1rem;
 }
 .jz-cta {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  background: var(--ink); color: #fff;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  background: var(--accent); color: #0D0E14;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 0.95rem; font-weight: 700;
-  padding: 0.85rem 1.8rem; border-radius: 10px;
+  font-size: 0.95rem; font-weight: 800;
+  padding: 0.9rem 2rem; border-radius: 10px;
   border: none; text-decoration: none;
-  box-shadow: 0 2px 12px rgba(30,28,46,0.22);
+  box-shadow: 0 4px 20px rgba(212,145,90,0.3);
   will-change: transform;
   transition: background 0.18s, box-shadow 0.18s, transform 0.18s;
   letter-spacing: 0.01em;
 }
 .jz-cta:hover {
-  background: #2d2b40;
-  box-shadow: 0 6px 24px rgba(30,28,46,0.3);
-  transform: translateY(-1px);
-  color:#fff; text-decoration:none;
+  background: #E0A268;
+  box-shadow: 0 8px 32px rgba(212,145,90,0.45);
+  transform: translateY(-2px);
+  color: #0D0E14; text-decoration: none;
 }
 .jz-secondary-link {
   display: inline-flex; align-items: center; gap: 0.3rem;
-  color: var(--slate); font-size: 0.88rem; font-weight: 500;
-  margin-left: 1.4rem; text-decoration: none;
-  border-bottom: 1px solid transparent;
+  color: var(--slate); font-size: 0.9rem; font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(155,156,184,0.3);
+  padding-bottom: 1px;
   transition: color 0.2s, border-color 0.2s;
 }
-.jz-secondary-link:hover { color: var(--ink); border-bottom-color: var(--ink); text-decoration:none; }
+.jz-secondary-link:hover { color: var(--ink); border-bottom-color: var(--ink); text-decoration: none; }
 
-/* ---- Hero Visual ---- */
-.jz-hero-visual {
-  position: relative; display: flex;
-  justify-content: center; align-items: center;
-  opacity: 1; transform: translateX(0);
-}
-.jz-tilt-card {
-  position: relative; width: 400px; height: 490px;
-  transform-style: preserve-3d;
-  border-radius: var(--radius-lg);
-  transform: perspective(1200px);
-  flex-shrink: 0;
-}
-.jz-card-bg-blob {
-  position: absolute; inset: 24px;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(160,105,95,0.28) 0%, rgba(107,143,138,0.22) 100%);
-  filter: blur(32px);
-  transform: translateZ(-18px) scale(0.98);
-}
-.jz-card-phone {
-  position: absolute; inset: 0;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(232,228,221,0.8);
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(30,28,46,0.13), 0 4px 16px rgba(30,28,46,0.06);
-  transform: translateZ(0);
-  padding: 2rem 1.8rem;
-  display: flex; flex-direction: column; gap: 1rem;
-}
-.jz-phone-title {
-  font-family: 'Baloo 2', sans-serif;
-  font-size: 1.45rem; font-weight: 800; color: var(--ink);
-}
-.jz-phone-title span { color: var(--accent); }
-.jz-phone-label {
-  font-size: 0.72rem; font-weight: 700; color: var(--muted);
-  letter-spacing: 0.08em; text-transform: uppercase;
-}
-.jz-phone-input-box {
-  background: var(--bg); border: 1.5px solid var(--border);
-  border-radius: var(--radius-md); padding: 0.9rem 1rem;
-  font-family: 'Baloo 2', sans-serif; font-size: 0.98rem;
-  color: var(--ink); line-height: 1.65;
-}
-.jz-phone-detect-btn {
-  background: var(--ink); color: #fff;
-  border: none; border-radius: 8px;
-  padding: 0.55rem 1.1rem;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 0.85rem; font-weight: 600;
-  align-self: flex-start;
-  box-shadow: 0 2px 8px rgba(30,28,46,0.2);
-  display: inline-block;
-}
-.jz-card-floating {
-  position: absolute; bottom: -1.8rem; right: -1.8rem;
-  background: var(--surface); border-radius: var(--radius-md);
-  padding: 1.1rem 1.4rem;
-  box-shadow: 0 14px 40px rgba(30,28,46,0.15);
-  border: 1px solid var(--border);
-  transform: translateZ(42px);
-  min-width: 170px; display: flex; flex-direction: column; gap: 0.25rem;
-  z-index: 10;
-}
-.jz-floating-emoji { font-size: 1.9rem; line-height: 1; }
-.jz-floating-name { font-size: 1rem; font-weight: 800; color: var(--ink); line-height: 1.1; }
-.jz-floating-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1rem; color: var(--sage); direction: rtl; line-height: 1.8; }
-.jz-floating-conf { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
-.jz-floating-track {
-  height: 4px; background: var(--border);
-  border-radius: 100px; overflow: hidden; margin-top: 0.4rem;
-}
-.jz-floating-fill { height: 100%; background: linear-gradient(90deg, #D4A843, #E8C06A); border-radius: 100px; width: 94%; }
-
-/* ---- Floating emotion pills ---- */
+/* ---- Floating emotion pills (ambient deco) ---- */
 .jz-pill {
   position: absolute;
-  font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.05rem;
-  color: var(--ink);
-  background: rgba(255,255,255,0.72);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(232,228,221,0.8);
+  font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.95rem;
+  color: var(--slate);
+  background: rgba(30,32,51,0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
   border-radius: 100px;
-  padding: 0.38rem 0.95rem;
-  pointer-events: none; opacity: 0.65;
+  padding: 0.3rem 0.85rem;
+  pointer-events: none; opacity: 0.5;
   animation: floatPill ease-in-out infinite alternate;
-  direction: rtl; white-space: nowrap;
+  direction: rtl; white-space: nowrap; z-index: 0;
 }
-.jz-pill-1 { top: 6%; left: -4%; animation-duration: 7s; animation-delay: 0s; }
-.jz-pill-2 { top: 20%; right: -7%; animation-duration: 9.5s; animation-delay: -1.5s; }
-.jz-pill-3 { bottom: 32%; left: -5%; animation-duration: 8.5s; animation-delay: -3.5s; }
-.jz-pill-4 { bottom: 14%; right: -3%; animation-duration: 11s; animation-delay: -0.8s; }
-.jz-pill-5 { top: 50%; left: -2%; animation-duration: 10.5s; animation-delay: -5.5s; }
+.jz-pill-1 { top: 8%;  left: 5%;  animation-duration: 7s;    animation-delay: 0s;    }
+.jz-pill-2 { top: 18%; right: 7%; animation-duration: 9.5s;  animation-delay: -1.5s; }
+.jz-pill-3 { bottom: 28%; left: 6%; animation-duration: 8.5s; animation-delay: -3.5s; }
+.jz-pill-4 { bottom: 16%; right: 5%; animation-duration: 11s; animation-delay: -0.8s; }
+.jz-pill-5 { top: 52%; left: 3%; animation-duration: 10.5s;  animation-delay: -5.5s; }
 @keyframes floatPill {
-  0% { transform: translateY(0) rotate(-1.5deg); }
-  100% { transform: translateY(-18px) rotate(1.5deg); }
+  0%   { transform: translateY(0)    rotate(-1.2deg); }
+  100% { transform: translateY(-16px) rotate(1.2deg); }
 }
 
 /* ---- Section base ---- */
@@ -666,14 +635,12 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: 2.1rem 1.9rem;
   position: relative; overflow: hidden;
-  transform-style: preserve-3d;
-  transition: box-shadow 0.3s ease;
+  transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
 }
-.jz-step-card:hover { box-shadow: 0 20px 50px rgba(30,28,46,0.09); }
 .jz-step-num {
   position: absolute; top: 1.4rem; right: 1.6rem;
   font-size: 4.2rem; font-weight: 800;
-  color: var(--ink); opacity: 0.045; line-height: 1;
+  color: var(--ink); opacity: 0.07; line-height: 1;
 }
 .jz-step-icon { font-size: 2.1rem; margin-bottom: 1.1rem; display: block; }
 .jz-step-card h3 {
@@ -683,13 +650,23 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-step-card p { font-size: 0.93rem; color: var(--slate); line-height: 1.65; margin: 0 !important; }
 .jz-step-accent {
   position: absolute; bottom: 0; left: 0; right: 0;
-  height: 3px; background: linear-gradient(90deg, var(--accent), var(--sage));
+  height: 2px; background: linear-gradient(90deg, var(--accent), var(--sage));
   transform: scaleX(0); transform-origin: left; transition: transform 0.4s ease;
+}
+.jz-step-card:hover {
+  box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  transform: translateY(-3px);
+  border-color: rgba(212,145,90,0.25);
 }
 .jz-step-card:hover .jz-step-accent { transform: scaleX(1); }
 
 /* ---- Stats strip ---- */
-.jz-stats-wrap { background: var(--ink); padding: 4.5rem 5vw; }
+.jz-stats-wrap {
+  background: #090A10;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 4.5rem 5vw;
+}
 .jz-stats {
   display: grid; grid-template-columns: repeat(4, 1fr);
   gap: 2rem; max-width: 1300px; margin: 0 auto;
@@ -698,10 +675,10 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-stat-num {
   font-family: 'Baloo 2', sans-serif;
   font-size: clamp(2.1rem, 3.2vw, 3rem);
-  font-weight: 800; color: #fff; line-height: 1;
+  font-weight: 800; color: var(--ink); line-height: 1;
 }
-.jz-stat-label { font-size: 0.82rem; font-weight: 500; color: rgba(255,255,255,0.46); letter-spacing: 0.03em; }
-.jz-stat-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.9rem; color: rgba(107,143,138,0.75); direction: rtl; line-height: 1.9; }
+.jz-stat-label { font-size: 0.82rem; font-weight: 500; color: var(--muted); letter-spacing: 0.03em; }
+.jz-stat-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.9rem; color: var(--sage); opacity: 0.7; direction: rtl; line-height: 1.9; }
 
 /* ---- App section ---- */
 .jz-app-divider {
@@ -800,7 +777,7 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 
 /* ---- Footer ---- */
 .jz-footer {
-  background: var(--surface); border-top: 1px solid var(--border);
+  background: #090A10; border-top: 1px solid var(--border);
   padding: 2.5rem 5vw; text-align: center;
   display: flex; flex-direction: column; gap: 0.4rem;
 }
@@ -878,33 +855,23 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 }
 .jz-anim .jz-reveal-divider.jz-in { opacity: 1; transform: translateY(0); }
 
-/* Step card hover — extra glow */
-.jz-step-card {
-  transition: box-shadow 0.3s ease, transform 0.3s ease !important;
-}
-.jz-step-card:hover {
-  box-shadow: 0 20px 50px rgba(160,105,95,0.13), 0 4px 16px rgba(30,28,46,0.07) !important;
-  transform: translateY(-3px) !important;
-}
-
 /* Smooth scroll globally */
 html { scroll-behavior: smooth; }
 
 /* ---- Responsive ---- */
 @media (max-width: 1024px) {
-  .jz-hero-inner { grid-template-columns: 1fr; }
-  .jz-hero-visual { display: none; }
   .jz-steps { grid-template-columns: 1fr; gap: 1rem; }
   .jz-stats { grid-template-columns: repeat(2, 1fr); }
   .jz-result-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .jz-hero { padding: 5rem 1.5rem 3rem; }
+  .jz-hero-bg { font-size: 10rem; }
+  .jz-pill-2, .jz-pill-4 { display: none; }
   .jz-section-wrap { padding: 4rem 1.5rem; }
   .jz-stats-wrap { padding: 3rem 1.5rem; }
   .jz-stats { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
   #jz-app-section { padding: 0 1.5rem 4rem; }
-  .jz-tilt-card { width: 320px; height: 400px; }
 }
 </style>
 """
@@ -920,10 +887,10 @@ LANDING_HTML = """
 <div id="jz-splash">
   <svg id="jz-splash-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M12 20C12 14.477 16.477 10 22 10H50C55.523 10 60 14.477 60 20V40C60 45.523 55.523 50 50 50H38L28 62V50H22C16.477 50 12 45.523 12 40V20Z"
-          stroke="#A0695F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="27" cy="30" r="3.2" fill="#A0695F"/>
-    <circle cx="36" cy="30" r="3.2" fill="#A0695F"/>
-    <circle cx="45" cy="30" r="3.2" fill="#A0695F"/>
+          stroke="#D4915A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="27" cy="30" r="3.2" fill="#D4915A"/>
+    <circle cx="36" cy="30" r="3.2" fill="#D4915A"/>
+    <circle cx="45" cy="30" r="3.2" fill="#D4915A"/>
   </svg>
   <div id="jz-splash-word">Jazbaat</div>
   <div id="jz-splash-urdu">جذبات</div>
@@ -932,50 +899,30 @@ LANDING_HTML = """
 
 <section class="jz-hero">
   <div class="jz-noise"></div>
-  <div class="jz-hero-inner">
+  <div class="jz-hero-bg">جذبات</div>
 
-    <div class="jz-hero-content">
-      <div class="jz-badge">Roman Urdu &middot; 7 Emotions &middot; 96.6% Accurate</div>
-      <h1 class="jz-headline">
-        <span class="jz-scramble" data-text="Jazbaat">Jazbaat</span><br>
-        reads every<br>emotion
-      </h1>
-      <p class="jz-urdu-line">الفاظ کے پیچھے چھپے جذبات</p>
-      <p class="jz-hero-body">Type in Roman Urdu — the way you text on WhatsApp — and discover the emotion hiding in your words. Powered by a fine-tuned XLM-RoBERTa model trained on 28K messages.</p>
-      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.6rem;">
-        <button class="jz-cta" onclick="document.getElementById('jz-app-section').scrollIntoView({behavior:'smooth'})">
-          Try Jazbaat &rarr;
-        </button>
-        <a class="jz-secondary-link" href="https://github.com/ebbad-dev/jazbaat" target="_blank">View on GitHub &#8599;</a>
-      </div>
+  <div class="jz-pill jz-pill-1">غصہ</div>
+  <div class="jz-pill jz-pill-2">خوف</div>
+  <div class="jz-pill jz-pill-3">محبت</div>
+  <div class="jz-pill jz-pill-4">حیرت</div>
+  <div class="jz-pill jz-pill-5">اداسی</div>
+
+  <div class="jz-hero-content" id="jz-hero-content">
+    <div class="jz-badge">Roman Urdu &middot; 7 Emotions &middot; 96.6% Accurate</div>
+    <h1 class="jz-headline">
+      <span class="jz-wr" style="animation-delay:3.45s">Jazbaat</span>
+      <span class="jz-wr jz-accent-word" style="animation-delay:3.6s">reads</span><br>
+      <span class="jz-wr" style="animation-delay:3.75s">every</span>
+      <span class="jz-wr" style="animation-delay:3.9s">emotion</span>
+    </h1>
+    <p class="jz-urdu-line jz-wr" style="animation-delay:4.1s">الفاظ کے پیچھے چھپے جذبات</p>
+    <p class="jz-hero-body jz-wr" style="animation-delay:4.25s">Type in Roman Urdu — the way you text on WhatsApp — and discover the emotion hiding in your words. Powered by a fine-tuned XLM-RoBERTa model trained on 28K messages.</p>
+    <div class="jz-hero-ctas jz-wr" style="animation-delay:4.4s">
+      <button class="jz-cta" onclick="document.getElementById('jz-app-section').scrollIntoView({behavior:'smooth'})">
+        Try Jazbaat &rarr;
+      </button>
+      <a class="jz-secondary-link" href="https://github.com/ebbad-dev/jazbaat" target="_blank">View on GitHub &#8599;</a>
     </div>
-
-    <div class="jz-hero-visual">
-      <div class="jz-pill jz-pill-1">غصہ</div>
-      <div class="jz-pill jz-pill-2">خوف</div>
-      <div class="jz-pill jz-pill-3">محبت</div>
-      <div class="jz-pill jz-pill-4">حیرت</div>
-      <div class="jz-pill jz-pill-5">اداسی</div>
-
-      <div class="jz-tilt-card" data-tilt data-tilt-max="10" data-tilt-speed="420"
-           data-tilt-glare="true" data-tilt-max-glare="0.1" data-tilt-scale="1.02">
-        <div class="jz-card-bg-blob"></div>
-        <div class="jz-card-phone">
-          <div class="jz-phone-title">Jaz<span>baat</span></div>
-          <div class="jz-phone-label">Roman Urdu Input</div>
-          <div class="jz-phone-input-box">yaar aaj bohat khush hoon, result bohat acha aya 😄</div>
-          <div class="jz-phone-detect-btn">Detect Emotion</div>
-        </div>
-        <div class="jz-card-floating">
-          <div class="jz-floating-emoji">😄</div>
-          <div class="jz-floating-name">Happy</div>
-          <div class="jz-floating-urdu">خوشی</div>
-          <div class="jz-floating-conf">94.2% confident</div>
-          <div class="jz-floating-track"><div class="jz-floating-fill"></div></div>
-        </div>
-      </div>
-    </div>
-
   </div>
 </section>
 
@@ -1091,20 +1038,14 @@ INIT_JS = """
   }
 
   function revealHero(delay) {
-    setTimeout(function() {
-      var hc = pd.querySelector('.jz-hero-content');
-      var hv = pd.querySelector('.jz-hero-visual');
-      if (hc) {
-        hc.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
-        hc.style.opacity = '1'; hc.style.transform = 'translateY(0)';
-      }
-      if (hv) {
-        setTimeout(function() {
-          hv.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
-          hv.style.opacity = '1'; hv.style.transform = 'translateX(0)';
-        }, 150);
-      }
-    }, delay);
+    var hc = pd.getElementById('jz-hero-content');
+    if (!hc) return;
+    if (delay === 0) {
+      // Re-render: skip word animations, show everything instantly
+      hc.classList.add('jz-instant');
+    }
+    // Word animations handle themselves via CSS animation-delay
+    // No JS animation needed for the splash case
   }
 
   dismissSplash();
@@ -1123,14 +1064,8 @@ INIT_JS = """
     pd.head.appendChild(s);
   }
 
-  loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js', function() {
-    loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js', function() {
-      loadScript('https://unpkg.com/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js', function() {
-        loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js', function() {
-          initEnhancements();
-        });
-      });
-    });
+  loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js', function() {
+    initEnhancements();
   });
 
   function initEnhancements() {
@@ -1160,23 +1095,6 @@ INIT_JS = """
       });
     }
 
-    // ---- Text scramble ----
-    var scrambleEl = pd.querySelector('.jz-scramble');
-    if (scrambleEl) {
-      var orig  = scrambleEl.getAttribute('data-text') || scrambleEl.textContent;
-      var chars = 'ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz';
-      var frame = 0, total = 30;
-      function doScramble() {
-        if (frame >= total) { scrambleEl.textContent = orig; return; }
-        var prog = frame / total, rev = Math.floor(prog * orig.length), out = '';
-        for (var i = 0; i < orig.length; i++)
-          out += (i < rev) ? orig[i] : chars[Math.floor(Math.random()*chars.length)];
-        scrambleEl.textContent = out; frame++;
-        pw.setTimeout(doScramble, 36);
-      }
-      pw.setTimeout(doScramble, (ps.getItem('_jz_s') === pw.location.href) ? 300 : 3350);
-    }
-
     // ---- Mouse-reactive hero gradient ----
     var hero = pd.querySelector('.jz-hero');
     if (hero) {
@@ -1198,13 +1116,6 @@ INIT_JS = """
         cta.style.transition = 'transform 0.48s cubic-bezier(0.34,1.56,0.64,1),background 0.2s,box-shadow 0.2s';
         cta.style.transform = 'translate3d(0,0,0)';
       });
-    }
-
-    // ---- vanilla-tilt ----
-    var VT = pw.VanillaTilt;
-    if (VT) {
-      VT.init(pd.querySelectorAll('.jz-tilt-card'), { max:10, speed:420, glare:true, 'max-glare':0.1, scale:1.02 });
-      VT.init(pd.querySelectorAll('.jz-step-card[data-tilt]'), { max:5, speed:600, glare:false, scale:1.01 });
     }
 
     // ---- Lenis smooth scroll ----
@@ -1289,30 +1200,30 @@ INIT_JS = """
 # Sidebar
 # --------------------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown('<div style="padding:1rem 0 0.5rem;"><span style="font-family:\'Baloo 2\',sans-serif;font-size:1.3rem;font-weight:800;color:#1E1C2E;">Jaz<span style=\'color:#A0695F\'>baat</span></span></div>', unsafe_allow_html=True)
-    st.markdown('<p style="font-size:0.82rem;color:#9B9AAA;margin:0 0 1rem;">Roman Urdu Emotion AI</p>', unsafe_allow_html=True)
+    st.markdown('<div style="padding:1rem 0 0.5rem;"><span style="font-family:\'Baloo 2\',sans-serif;font-size:1.3rem;font-weight:800;color:#E8E4DC;">Jaz<span style=\'color:#D4915A\'>baat</span></span></div>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.82rem;color:#565770;margin:0 0 1rem;">Roman Urdu Emotion AI</p>', unsafe_allow_html=True)
     st.divider()
-    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#9B9AAA;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Model</p>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#565770;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Model</p>', unsafe_allow_html=True)
     model_name = st.radio(
         "Prediction model", list(MODELS), index=0, label_visibility="collapsed",
         captions=["Best accuracy (96.6%)", "Fast backup (91.9%)"]
     )
     st.divider()
-    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#9B9AAA;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Feedback</p>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#565770;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Feedback</p>', unsafe_allow_html=True)
     feedback_slot = st.container()
     st.divider()
     st.markdown(
-        '<p style="font-size:0.78rem;color:#9B9AAA;line-height:1.6;">'
+        '<p style="font-size:0.78rem;color:#565770;line-height:1.6;">'
         'ML Fundamentals (AIC354)<br>COMSATS Lahore<br>'
-        '<strong style="color:#6E7889;">Ebbad Ur Rehman</strong> (FA24-BSE-032)<br>'
+        '<strong style="color:#9B9CB8;">Ebbad Ur Rehman</strong> (FA24-BSE-032)<br>'
         'Dr. Rao Muhammad Adeel Nawab</p>',
         unsafe_allow_html=True
     )
     st.markdown(
-        f'<p style="font-size:0.78rem;color:#9B9AAA;margin-top:0.4rem;">'
-        f'<a href="https://huggingface.co/{MODEL_ID}" target="_blank" style="color:#A0695F;text-decoration:none;">'
+        f'<p style="font-size:0.78rem;color:#565770;margin-top:0.4rem;">'
+        f'<a href="https://huggingface.co/{MODEL_ID}" target="_blank" style="color:#D4915A;text-decoration:none;">'
         f'Model on Hugging Face &#8599;</a> &nbsp;·&nbsp; '
-        f'<a href="https://jazbaat.streamlit.app/" target="_blank" style="color:#A0695F;text-decoration:none;">'
+        f'<a href="https://jazbaat.streamlit.app/" target="_blank" style="color:#D4915A;text-decoration:none;">'
         f'Live App &#8599;</a></p>',
         unsafe_allow_html=True
     )
