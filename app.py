@@ -73,3 +73,24 @@ LABEL_MAP = {"happy": "happy", "joy": "happy", "happiness": "happy", "sad": "sad
              "anger": "anger", "angry": "anger", "disgust": "disgust", "fear": "fear",
              "surprise": "surprise", "neutral": "neutral", "none": "neutral"}
 
+
+def clean_text(text):
+    text = str(text)
+    for emo, word in EMOJI_MAP.items():
+        text = text.replace(emo, word)
+    text = re.sub(r"http\S+|www\.\S+", " ", text)
+    text = re.sub(r"@\w+", " ", text)
+    text = re.sub(r"[^a-zA-Z\s]", " ", text).lower()
+    text = re.sub(r"(.)\1{2,}", r"\1\1", text)
+    return " ".join(w for w in text.split() if w not in STOP_WORDS)
+
+
+def light_clean(text):
+    text = re.sub(r"http\S+|www\.\S+", " ", str(text))
+    text = re.sub(r"@\w+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+# --------------------------------------------------------------------------------------
+# Models
+# --------------------------------------------------------------------------------------
