@@ -1,0 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+transformers>=5.0
+huggingface_hub
+sentencepiece
+scikit-learn
+joblib
+pandas
+numpy
+altair
+streamlit>=1.50
+openai
