@@ -235,6 +235,53 @@ def to_roman_urdu(text):
     raise RuntimeError(f"Transliteration failed: {last}")
 
 
+def intensity_label(conf_pct: int) -> str:
+    """Map confidence % to a human-readable intensity word (SemEval Track B–inspired)."""
+    if conf_pct >= 90: return "Intense"
+    if conf_pct >= 75: return "Strong"
+    if conf_pct >= 50: return "Moderate"
+    return "Mild"
+
+
+def get_ai_explanation(text: str, label: str, conf_pct: int, top_words: list) -> str | None:
+    """
+    Ask the Groq LLM to explain (in one sentence) why the model flagged this emotion.
+    Returns None if Groq is unavailable or the call fails.
+    """
+    key = groq_key()
+    if not key:
+        return None
+    try:
+        client = groq_client(key)
+        word_hint = f" Most influential words: {', '.join(top_words)}." if top_words else ""
+        for m in CHAT_MODELS:
+            try:
+                r = client.chat.completions.create(
+                    model=m, temperature=0.25, max_tokens=90,
+                    messages=[
+                        {"role": "system", "content": (
+                            "You explain NLP emotion predictions for a Roman Urdu classifier. "
+                            "Given a message and its detected emotion, write EXACTLY ONE sentence "
+                            "(max 30 words) saying why those specific words signal that emotion. "
+                            "Be direct and cite the actual words."
+                        )},
+                        {"role": "user", "content": (
+                            f'Message: "{text}"\n'
+                            f'Detected: {label} ({conf_pct}% confidence).{word_hint}\n'
+                            f'One-sentence explanation:'
+                        )},
+                    ]
+                )
+                out = (r.choices[0].message.content or "").strip()
+                if out:
+                    return out
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
 # --------------------------------------------------------------------------------------
 # Page config
 # --------------------------------------------------------------------------------------
@@ -251,6 +298,8 @@ st.set_page_config(
 ss = st.session_state
 ss.setdefault("feedback", [])
 ss.setdefault("msg", "")
+ss.setdefault("journal", [])          # session emotion history
+ss.setdefault("journaled", set())     # dedupe: prevent double-log on re-render
 
 # --------------------------------------------------------------------------------------
 # Design System – Global CSS
@@ -873,6 +922,46 @@ html { scroll-behavior: smooth; }
   .jz-stats { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
   #jz-app-section { padding: 0 1.5rem 4rem; }
 }
+
+/* ---- Intensity badge (shown below emotion name) ---- */
+.jz-intensity {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted); margin: 0.1rem 0 0;
+}
+
+/* ---- AI explanation card ---- */
+.jz-ai-explain {
+  background: linear-gradient(135deg, rgba(212,145,90,0.07), rgba(104,168,159,0.04));
+  border: 1px solid rgba(212,145,90,0.22);
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.5rem; margin-top: 0.9rem;
+}
+.jz-ai-label {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 0.5rem;
+}
+.jz-ai-text {
+  font-size: 0.95rem; color: var(--slate); line-height: 1.65;
+}
+
+/* ---- Session journal ---- */
+.jz-journal { display: flex; flex-direction: column; gap: 0.55rem; margin: 0.5rem 0 1rem; }
+.jz-journal-entry {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr 3.2rem 3.2rem;
+  align-items: center; gap: 0.8rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm); padding: 0.65rem 1rem;
+}
+.jz-journal-face { font-size: 1.45rem; line-height: 1; text-align: center; }
+.jz-journal-name { font-size: 0.82rem; font-weight: 700; line-height: 1.25; }
+.jz-journal-text {
+  font-size: 0.77rem; color: var(--muted); margin-top: 0.1rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.jz-journal-conf { font-size: 0.82rem; font-weight: 700; color: var(--slate); text-align: right; }
+.jz-journal-time { font-size: 0.72rem; color: var(--muted); text-align: right; }
 </style>
 """
 
@@ -1251,6 +1340,7 @@ def render_result(text, key_prefix):
     label = LABELS[pred]
     name, urdu_name, face, colour = META[label]
     conf_pct = int(base[pred] * 100)
+    prefix = intensity_label(conf_pct)   # e.g. "Intense", "Strong", "Moderate", "Mild"
 
     # SVG ring
     radius = 40
@@ -1303,6 +1393,7 @@ def render_result(text, key_prefix):
             <div class="jz-emo-face">{face}</div>
             <div class="jz-emo-text">
               <div class="jz-emo-name">{name}</div>
+              <div class="jz-intensity">{prefix}</div>
               <div class="jz-emo-urdu">{urdu_name}</div>
             </div>
           </div>
@@ -1323,9 +1414,9 @@ def render_result(text, key_prefix):
         </div>
       </div>
       <div class="jz-bubble-card">
-        <div class="jz-bubble-title">Why this emotion?</div>
+        <div class="jz-bubble-title">Word spotlight</div>
         <div class="jz-bubble-text">{" ".join(spans)}</div>
-        <div class="jz-bubble-note">Highlighted words drove the prediction. Hover to see the confidence impact.</div>
+        <div class="jz-bubble-note">Highlighted words drove the prediction — hover to see how much each word moved the confidence.</div>
       </div>
     </div>
     <div>
@@ -1338,6 +1429,38 @@ def render_result(text, key_prefix):
 </div>
 """
     st.markdown(result_html, unsafe_allow_html=True)
+
+    # ---- Session journal (deduplicated by text to avoid re-render duplicates) ----
+    _jkey = text[:100]
+    if _jkey not in ss.journaled:
+        ss.journal.append({
+            "face": face, "name": name, "urdu": urdu_name,
+            "conf": conf_pct, "prefix": prefix, "colour": colour,
+            "text": text[:72] + ("…" if len(text) > 72 else ""),
+            "ts": time.strftime("%H:%M"),
+        })
+        ss.journaled.add(_jkey)
+
+    # ---- AI explanation (cached per text+label to avoid re-calling on re-render) ----
+    if groq_key():
+        _exp_key = f"_jz_exp_{hash(text + label)}"
+        if _exp_key not in ss:
+            top_words = [
+                words[i]
+                for i, d in sorted(drops.items(), key=lambda x: -x[1])[:5]
+                if d > 0.02
+            ]
+            with st.spinner("Getting AI explanation…"):
+                ss[_exp_key] = get_ai_explanation(text, label, conf_pct, top_words)
+        ai_exp = ss.get(_exp_key)
+        if ai_exp:
+            st.markdown(
+                f'<div class="jz-ai-explain">'
+                f'<div class="jz-ai-label">✦ AI explains — why {name}?</div>'
+                f'<div class="jz-ai-text">{html.escape(ai_exp)}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
 
     # Feedback
     c1, c2, c3 = st.columns([1, 1, 2])
@@ -1529,6 +1652,64 @@ anger and disgust are the hardest cases.
 **Demo.** Live app at [jazbaat.streamlit.app](https://jazbaat.streamlit.app/) — Model at
 [Hugging Face](https://huggingface.co/Ebbad73/jazbaat-xlmr-roman-urdu-emotion)
 """)
+
+# --------------------------------------------------------------------------------------
+# Session journal
+# --------------------------------------------------------------------------------------
+if ss.get("journal"):
+    n = len(ss.journal)
+    with st.expander(f"📊 Session journal — {n} prediction{'s' if n > 1 else ''}", expanded=False):
+        # Most recent first, capped at last 10
+        recent = ss.journal[-10:][::-1]
+        entries_html = '<div class="jz-journal">'
+        for entry in recent:
+            entries_html += (
+                f'<div class="jz-journal-entry" style="border-left-color:{entry["colour"]};">'
+                f'<div class="jz-journal-face">{entry["face"]}</div>'
+                f'<div>'
+                f'<div class="jz-journal-name" style="color:{entry["colour"]};">'
+                f'{entry["prefix"]} {entry["name"]}</div>'
+                f'<div class="jz-journal-text">{html.escape(entry["text"])}</div>'
+                f'</div>'
+                f'<div class="jz-journal-conf">{entry["conf"]}%</div>'
+                f'<div class="jz-journal-time">{entry["ts"]}</div>'
+                f'</div>'
+            )
+        entries_html += '</div>'
+        st.markdown(entries_html, unsafe_allow_html=True)
+
+        # Distribution chart (only worth showing when there are ≥ 2 predictions)
+        if n >= 2:
+            jdf = pd.DataFrame([{"Emotion": e["name"], "colour": e["colour"]} for e in ss.journal])
+            counts = jdf.groupby(["Emotion", "colour"]).size().reset_index(name="Count")
+            chart = (
+                alt.Chart(counts)
+                .mark_bar(cornerRadiusEnd=6)
+                .encode(
+                    x=alt.X("Count:Q", title="Predictions", axis=alt.Axis(tickMinStep=1)),
+                    y=alt.Y("Emotion:N", sort="-x", title=None),
+                    color=alt.Color("colour:N", scale=None),
+                    tooltip=["Emotion", "Count"],
+                )
+                .properties(
+                    height=min(220, 36 * len(counts) + 60),
+                    title=alt.TitleParams(
+                        "Emotion distribution this session",
+                        color="#9B9CB8", fontSize=13, fontWeight=600,
+                    ),
+                )
+                .configure_view(strokeOpacity=0)
+                .configure_axis(
+                    labelColor="#9B9CB8", titleColor="#565770",
+                    gridColor="#1E2033", domainColor="#1E2033",
+                )
+            )
+            st.altair_chart(chart, use_container_width=True)
+
+        if st.button("Clear journal", key="clear_journal"):
+            ss.journal.clear()
+            ss.journaled.clear()
+            st.rerun()
 
 # Close the app section div
 st.markdown("</div>", unsafe_allow_html=True)
