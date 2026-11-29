@@ -1,6 +1,6 @@
 # Jazbaat – Emotion Prediction from Roman-Urdu Text and Speech
 
-**Live app:** https://YOUR-APP-NAME.streamlit.app
+**Live app:** https://jazbaat.streamlit.app/
 **Fine-tuned model:** https://huggingface.co/Ebbad73/jazbaat-xlmr-roman-urdu-emotion
 
 Semester project for *Machine Learning Fundamentals (AIC354)*, Fall 2026, COMSATS University Islamabad, Lahore Campus.
