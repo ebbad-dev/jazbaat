@@ -416,8 +416,8 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   align-items: center;
   justify-content: center;
   gap: 0.9rem;
-  /* CSS fallback: always auto-dismiss after 2.5s regardless of JS */
-  animation: splashExit 0.52s cubic-bezier(0.4,0,0.2,1) forwards 2.5s;
+  /* CSS fallback: always auto-dismiss after 3.2s regardless of JS */
+  animation: splashExit 0.52s cubic-bezier(0.4,0,0.2,1) forwards 3.2s;
 }
 @keyframes splashExit {
   0%   { opacity: 1; transform: scale(1);    visibility: visible; }
@@ -481,9 +481,10 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-badge {
   display: inline-flex; align-items: center; gap: 0.45rem;
   background: rgba(160,105,95,0.09); color: var(--accent);
-  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;
-  text-transform: uppercase; padding: 0.4rem 0.9rem;
-  border-radius: 100px; margin-bottom: 1.6rem;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 0.38rem 0.75rem;
+  border-radius: 6px; margin-bottom: 1.6rem;
+  border: 1px solid rgba(160,105,95,0.18);
 }
 .jz-badge::before {
   content: ''; width: 6px; height: 6px;
@@ -513,16 +514,22 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 }
 .jz-cta {
   display: inline-flex; align-items: center; gap: 0.4rem;
-  background: var(--accent); color: #fff;
+  background: var(--ink); color: #fff;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 1rem; font-weight: 700;
-  padding: 0.9rem 2rem; border-radius: 100px;
+  font-size: 0.95rem; font-weight: 700;
+  padding: 0.85rem 1.8rem; border-radius: 10px;
   border: none; text-decoration: none;
-  box-shadow: 0 4px 22px rgba(160,105,95,0.38);
+  box-shadow: 0 2px 12px rgba(30,28,46,0.22);
   will-change: transform;
-  transition: background 0.2s, box-shadow 0.2s;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.18s;
+  letter-spacing: 0.01em;
 }
-.jz-cta:hover { background: #8B5A51; box-shadow: 0 7px 30px rgba(160,105,95,0.48); color:#fff; text-decoration:none; }
+.jz-cta:hover {
+  background: #2d2b40;
+  box-shadow: 0 6px 24px rgba(30,28,46,0.3);
+  transform: translateY(-1px);
+  color:#fff; text-decoration:none;
+}
 .jz-secondary-link {
   display: inline-flex; align-items: center; gap: 0.3rem;
   color: var(--slate); font-size: 0.88rem; font-weight: 500;
@@ -579,13 +586,13 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   color: var(--ink); line-height: 1.65;
 }
 .jz-phone-detect-btn {
-  background: var(--accent); color: #fff;
-  border: none; border-radius: 100px;
-  padding: 0.6rem 1.3rem;
+  background: var(--ink); color: #fff;
+  border: none; border-radius: 8px;
+  padding: 0.55rem 1.1rem;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 0.88rem; font-weight: 600;
+  font-size: 0.85rem; font-weight: 600;
   align-self: flex-start;
-  box-shadow: 0 4px 14px rgba(160,105,95,0.3);
+  box-shadow: 0 2px 8px rgba(30,28,46,0.2);
   display: inline-block;
 }
 .jz-card-floating {
@@ -715,32 +722,52 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-app-sub { font-size: 0.95rem; color: var(--slate); line-height: 1.65; margin-top: 0.4rem; }
 
 /* ---- Result section ---- */
-.jz-result-section { animation: resultIn 0.4s cubic-bezier(0.4,0,0.2,1); margin-top: 1.5rem; }
-@keyframes resultIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
-.jz-result-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4rem; }
+.jz-result-section { animation: resultIn 0.45s cubic-bezier(0.22,1,0.36,1); margin-top: 1.5rem; }
+@keyframes resultIn { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+.jz-result-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.2rem; }
+
+/* Redesigned emotion hero card */
 .jz-emo-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 1.8rem;
-  border-left-width: 4px;
+  border-radius: 16px; padding: 2rem;
+  position: relative; overflow: hidden;
 }
-.jz-emo-card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.2rem; }
-.jz-emo-info { display: flex; flex-direction: column; gap: 0.2rem; }
-.jz-emo-face { font-size: 2.8rem; line-height: 1; margin-bottom: 0.4rem; }
-.jz-emo-name { font-size: 1.75rem; font-weight: 800; color: var(--ink); line-height: 1; }
-.jz-emo-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.4rem; color: var(--slate); line-height: 1.9; direction: rtl; }
-.jz-emo-card-meta { font-size: 0.77rem; color: var(--muted); font-weight: 500; border-top: 1px solid var(--border); padding-top: 0.9rem; }
-.jz-ring-wrap { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
-.jz-ring { width: 88px; height: 88px; transform: rotate(-90deg); }
+.jz-emo-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--jz-emo-color, var(--accent));
+}
+.jz-emo-card-top {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.4rem;
+}
+.jz-emo-info { display: flex; align-items: center; gap: 1.1rem; }
+.jz-emo-face {
+  font-size: 3.5rem; line-height: 1; flex-shrink: 0;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.12));
+}
+.jz-emo-text { display: flex; flex-direction: column; gap: 0.15rem; }
+.jz-emo-name { font-size: 2rem; font-weight: 800; color: var(--ink); line-height: 1; letter-spacing: -0.02em; }
+.jz-emo-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.1rem; color: var(--slate); line-height: 1.9; direction: rtl; }
+.jz-emo-card-meta { font-size: 0.75rem; color: var(--muted); font-weight: 500; border-top: 1px solid var(--border); padding-top: 0.9rem; letter-spacing: 0.01em; }
+.jz-ring-wrap { position: relative; width: 100px; height: 100px; flex-shrink: 0; }
+.jz-ring { width: 100px; height: 100px; transform: rotate(-90deg); }
 .jz-ring-track { fill: none; stroke: var(--border); stroke-width: 7; }
-.jz-ring-fill { fill: none; stroke-width: 7; stroke-linecap: round; }
+.jz-ring-fill {
+  fill: none; stroke-width: 7; stroke-linecap: round;
+  animation: jzRingIn 1.1s cubic-bezier(0.4,0,0.2,1) 0.25s both;
+}
+@keyframes jzRingIn {
+  from { stroke-dashoffset: var(--jz-circ); }
+  to   { stroke-dashoffset: var(--jz-offset); }
+}
 .jz-ring-label {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.05rem; font-weight: 800; color: var(--ink);
+  font-size: 1.1rem; font-weight: 800; color: var(--ink);
 }
 .jz-bubble-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 1.5rem 1.7rem; margin-top: 1rem;
+  border-radius: 16px; padding: 1.5rem 1.7rem; margin-top: 1rem;
 }
 .jz-bubble-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.8rem; }
 .jz-bubble-text { font-family: 'Baloo 2', sans-serif; font-size: 1.05rem; line-height: 2.2; color: var(--ink); word-break: break-word; }
@@ -749,18 +776,27 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-bubble-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.8rem; line-height: 1.55; }
 .jz-bars-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 1.8rem;
+  border-radius: 16px; padding: 1.8rem;
 }
-.jz-bars-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.2rem; }
-.jz-bars { display: flex; flex-direction: column; gap: 0.85rem; }
-.jz-bar-row { display: grid; grid-template-columns: 96px 1fr 42px; align-items: center; gap: 0.75rem; }
+.jz-bars-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.3rem; }
+.jz-bars { display: flex; flex-direction: column; gap: 0.75rem; }
+.jz-bar-row { display: grid; grid-template-columns: 100px 1fr 42px; align-items: center; gap: 0.7rem; }
 .jz-bar-row--active .jz-bar-en { font-weight: 700; color: var(--ink) !important; }
+.jz-bar-row--active .jz-bar-track { background: rgba(0,0,0,0.06); }
 .jz-bar-label { display: flex; align-items: center; gap: 0.4rem; overflow: hidden; min-width: 0; }
-.jz-bar-em { font-size: 0.95rem; flex-shrink: 0; }
-.jz-bar-en { font-size: 0.84rem; color: var(--slate); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jz-bar-track { height: 7px; background: var(--border); border-radius: 100px; overflow: hidden; }
-.jz-bar-fill { height: 100%; border-radius: 100px; width: 0; }
-.jz-bar-pct { font-size: 0.78rem; color: var(--slate); font-weight: 600; text-align: right; }
+.jz-bar-em { font-size: 1rem; flex-shrink: 0; }
+.jz-bar-en { font-size: 0.82rem; color: var(--slate); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jz-bar-track { height: 10px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.jz-bar-fill {
+  height: 100%; border-radius: 4px;
+  transform-origin: left; transform: scaleX(0);
+  animation: jzBarGrow 0.75s cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes jzBarGrow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.jz-bar-pct { font-size: 0.78rem; color: var(--slate); font-weight: 700; text-align: right; min-width: 36px; }
 
 /* ---- Footer ---- */
 .jz-footer {
@@ -1032,13 +1068,16 @@ INIT_JS = """
   function dismissSplash() {
     var splash = pd.getElementById('jz-splash');
     if (!splash) { revealHero(0); return; }
-    if (ps.getItem('_jz_s')) {
-      // Already seen — hide immediately (Streamlit re-render)
+    // Always show splash — sessionStorage flag only suppresses it within the same
+    // Streamlit re-render cycle (widget interaction), not on fresh page loads.
+    var alreadySeen = ps.getItem('_jz_s') === pw.location.href;
+    if (alreadySeen) {
+      // Streamlit re-render (not a fresh load) — skip splash
       splash.style.cssText = 'display:none!important';
       revealHero(0);
     } else {
-      ps.setItem('_jz_s', '1');
-      // CSS animation auto-dismisses at 2.5s; JS also drives it for extra control
+      ps.setItem('_jz_s', pw.location.href);
+      // CSS animation auto-dismisses at 3.2s; JS also drives it
       setTimeout(function() {
         splash.style.transition = 'opacity 0.52s ease, transform 0.52s ease';
         splash.style.opacity = '0';
@@ -1046,8 +1085,8 @@ INIT_JS = """
         setTimeout(function() {
           splash.style.cssText = 'display:none!important';
         }, 540);
-      }, 2400);
-      revealHero(2650);
+      }, 3000);
+      revealHero(3200);
     }
   }
 
@@ -1135,7 +1174,7 @@ INIT_JS = """
         scrambleEl.textContent = out; frame++;
         pw.setTimeout(doScramble, 36);
       }
-      pw.setTimeout(doScramble, ps.getItem('_jz_s') ? 300 : 2850);
+      pw.setTimeout(doScramble, (ps.getItem('_jz_s') === pw.location.href) ? 300 : 3350);
     }
 
     // ---- Mouse-reactive hero gradient ----
@@ -1313,6 +1352,8 @@ def render_result(text, key_prefix):
         en, ur, em, col = META[l]
         pct = int(base[i] * 100)
         active_cls = " jz-bar-row--active" if l == label else ""
+        # Width set directly — CSS scaleX animation handles the grow effect.
+        # No JS needed; st.markdown strips <script> tags anyway.
         bars_html += (
             f'<div class="jz-bar-row{active_cls}">'
             f'<div class="jz-bar-label">'
@@ -1320,7 +1361,8 @@ def render_result(text, key_prefix):
             f'<span class="jz-bar-en">{en}</span>'
             f'</div>'
             f'<div class="jz-bar-track">'
-            f'<div class="jz-bar-fill" style="background:{col};" data-width="{pct}%"></div>'
+            f'<div class="jz-bar-fill"'
+            f' style="background:{col};width:{pct}%;animation-delay:{i*0.07:.2f}s;"></div>'
             f'</div>'
             f'<span class="jz-bar-pct">{pct}%</span>'
             f'</div>'
@@ -1344,12 +1386,14 @@ def render_result(text, key_prefix):
 <div class="jz-result-section" id="jz-res-{key_prefix}">
   <div class="jz-result-grid">
     <div>
-      <div class="jz-emo-card" style="border-left-color:{colour};">
+      <div class="jz-emo-card" style="--jz-emo-color:{colour};">
         <div class="jz-emo-card-top">
           <div class="jz-emo-info">
             <div class="jz-emo-face">{face}</div>
-            <div class="jz-emo-name">{name}</div>
-            <div class="jz-emo-urdu">{urdu_name}</div>
+            <div class="jz-emo-text">
+              <div class="jz-emo-name">{name}</div>
+              <div class="jz-emo-urdu">{urdu_name}</div>
+            </div>
           </div>
           <div class="jz-ring-wrap">
             <svg class="jz-ring" viewBox="0 0 100 100">
@@ -1358,19 +1402,19 @@ def render_result(text, key_prefix):
                       stroke="{colour}"
                       stroke-dasharray="{circ:.2f}"
                       stroke-dashoffset="{circ:.2f}"
-                      data-offset="{offset:.2f}"/>
+                      style="--jz-circ:{circ:.2f};--jz-offset:{offset:.2f};"/>
             </svg>
             <div class="jz-ring-label">{conf_pct}%</div>
           </div>
         </div>
         <div class="jz-emo-card-meta">
-          Model: {used} &nbsp;&middot;&nbsp; {elapsed * 1000:.0f}&thinsp;ms
+          {used} &nbsp;&middot;&nbsp; {elapsed * 1000:.0f}&thinsp;ms
         </div>
       </div>
       <div class="jz-bubble-card">
         <div class="jz-bubble-title">Why this emotion?</div>
         <div class="jz-bubble-text">{" ".join(spans)}</div>
-        <div class="jz-bubble-note">Highlighted words had the most impact on the prediction. Hover any word to see the confidence drop.</div>
+        <div class="jz-bubble-note">Highlighted words drove the prediction. Hover to see the confidence impact.</div>
       </div>
     </div>
     <div>
@@ -1381,23 +1425,6 @@ def render_result(text, key_prefix):
     </div>
   </div>
 </div>
-<script>
-(function(){{
-  var c = document.getElementById('jz-res-{key_prefix}');
-  if (!c) return;
-  setTimeout(function(){{
-    c.querySelectorAll('.jz-bar-fill').forEach(function(b){{
-      b.style.transition = 'width 0.9s cubic-bezier(0.4,0,0.2,1)';
-      b.style.width = b.getAttribute('data-width');
-    }});
-    var ring = c.querySelector('.jz-ring-fill');
-    if (ring) {{
-      ring.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(0.4,0,0.2,1)';
-      ring.style.strokeDashoffset = ring.getAttribute('data-offset');
-    }}
-  }}, 120);
-}})();
-</script>
 """
     st.markdown(result_html, unsafe_allow_html=True)
 
