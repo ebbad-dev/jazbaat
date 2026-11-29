@@ -12,6 +12,7 @@ Voice
 import html
 import io
 import json
+import math
 import os
 import re
 import time
@@ -26,21 +27,20 @@ import streamlit as st
 # Settings
 # --------------------------------------------------------------------------------------
 MODEL_ID = os.environ.get("JAZBAAT_MODEL_ID", "Ebbad73/jazbaat-xlmr-roman-urdu-emotion")
-TFIDF_FILE = "tfidf/jazbaat_tfidf_lr.joblib"            # inside MODEL_ID on the Hub
-TFIDF_LOCAL = os.environ.get("JAZBAAT_TFIDF_PATH")       # optional local override (testing)
+TFIDF_FILE = "tfidf/jazbaat_tfidf_lr.joblib"
+TFIDF_LOCAL = os.environ.get("JAZBAAT_TFIDF_PATH")
 DATA_REPO, DATA_FILE = "Khubaib01/RUEmoCorp", "RUEmoCorpus.csv"
 MAX_LEN, MAX_BULK, MAX_EXPLAIN_WORDS = 128, 500, 40
 
 LABELS = ["anger", "disgust", "fear", "happy", "neutral", "sad", "surprise"]
-# label -> (English name, Urdu name, emoji, colour)
 META = {
-    "anger":    ("Anger",    "غصہ",   "😡", "#C8442E"),
-    "disgust":  ("Disgust",  "کراہت", "🤢", "#5E7F2A"),
-    "fear":     ("Fear",     "خوف",   "😨", "#6A4C93"),
-    "happy":    ("Happy",    "خوشی",  "😄", "#E09B00"),
-    "neutral":  ("Neutral",  "سادہ",  "😐", "#6E7889"),
-    "sad":      ("Sad",      "اداسی", "😢", "#2F6DB5"),
-    "surprise": ("Surprise", "حیرت",  "😲", "#C94F8A"),
+    "anger":    ("Anger",    "غصہ",   "😡", "#C47A6B"),
+    "disgust":  ("Disgust",  "کراہت", "🤢", "#7A9E50"),
+    "fear":     ("Fear",     "خوف",   "😨", "#7B62A8"),
+    "happy":    ("Happy",    "خوشی",  "😄", "#D4A843"),
+    "neutral":  ("Neutral",  "سادہ",  "😐", "#7E8FA6"),
+    "sad":      ("Sad",      "اداسی", "😢", "#4B7FC0"),
+    "surprise": ("Surprise", "حیرت",  "😲", "#C0527A"),
 }
 EXAMPLES = [
     "aaj mera result aya, main bohat khush hoon 😍",
@@ -53,7 +53,7 @@ EXAMPLES = [
 ]
 
 # --------------------------------------------------------------------------------------
-# Text cleaning – identical to Step 3 of the notebook
+# Text cleaning
 # --------------------------------------------------------------------------------------
 STOP_WORDS = set("""
 hai hain ho hon hun hoon tha thi the ka ki ke ko se mein me main mai par pe aur or ya to tou bhi
@@ -94,7 +94,7 @@ def light_clean(text):
 # --------------------------------------------------------------------------------------
 # Models
 # --------------------------------------------------------------------------------------
-@st.cache_resource(show_spinner="Loading the fine-tuned XLM-RoBERTa model (about 1 minute the first time)…")
+@st.cache_resource(show_spinner="Loading the fine-tuned XLM-RoBERTa model…")
 def load_transformer():
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -107,7 +107,6 @@ def load_transformer():
 
 
 def _train_tfidf_fallback():
-    """Used only if the saved pipeline cannot be loaded (e.g. a scikit-learn version mismatch)."""
     from huggingface_hub import hf_hub_download
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
@@ -156,7 +155,7 @@ def proba_transformer(texts, batch_size=32):
                             max_length=MAX_LEN, padding=True, return_tensors="pt")
             probs = torch.softmax(model(**enc).logits, dim=-1).float().numpy()
             reordered = np.zeros_like(probs)
-            reordered[:, order] = probs          # model index i -> LABELS position order[i]
+            reordered[:, order] = probs
             out.append(reordered)
     return np.vstack(out)
 
@@ -173,7 +172,6 @@ MODELS = {
 
 
 def explain(text, proba_fn):
-    """Leave-one-word-out: how much does the predicted emotion's probability drop without each word?"""
     words = str(text).split()
     base = proba_fn([text])[0]
     pred = int(np.argmax(base))
@@ -211,7 +209,7 @@ def transcribe(audio_bytes, filename):
     for m in WHISPER_MODELS:
         try:
             return client.audio.transcriptions.create(model=m, file=(filename, audio_bytes), language="ur").text.strip()
-        except Exception as e:      # model retired or temporary error: try the next one
+        except Exception as e:
             last = e
     raise RuntimeError(f"Speech recognition failed: {last}")
 
@@ -219,7 +217,7 @@ def transcribe(audio_bytes, filename):
 def to_roman_urdu(text):
     letters = [c for c in text if c.isalpha()]
     if not letters or sum(c.isascii() for c in letters) / len(letters) > 0.7:
-        return text                       # already Roman Urdu / English
+        return text
     client, last = groq_client(groq_key()), None
     for m in CHAT_MODELS:
         try:
@@ -238,70 +236,945 @@ def to_roman_urdu(text):
 
 
 # --------------------------------------------------------------------------------------
-# Page
+# Page config
 # --------------------------------------------------------------------------------------
-st.set_page_config(page_title="Jazbaat – Roman-Urdu emotion detector", page_icon="💬", layout="wide")
+st.set_page_config(
+    page_title="Jazbaat – Roman Urdu Emotion AI",
+    page_icon="💬",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap');
-:root { --ink:#1D2433; --slate:#5B6578; --mist:#E8ECF1; }
-h1, h2, h3, .jz-title { font-family:'Baloo 2', sans-serif !important; color:var(--ink); }
-.jz-head { display:flex; align-items:baseline; gap:.9rem; flex-wrap:wrap; margin-bottom:.1rem; }
-.jz-title { font-size:3.1rem; font-weight:800; line-height:1; letter-spacing:-.01em; }
-.jz-urdu { font-family:'Noto Nastaliq Urdu', serif; font-size:1.9rem; color:var(--slate); line-height:1.6; }
-.jz-sub { color:var(--slate); font-size:1.02rem; max-width:62ch; margin:.2rem 0 1rem; }
-.jz-bubble { background:#fff; border:1px solid var(--mist); border-radius:18px 18px 18px 4px;
-             padding:1rem 1.2rem; font-size:1.25rem; line-height:2.1; color:var(--ink); }
-.jz-bubble span.w { padding:.1rem .28rem; border-radius:6px; }
-.jz-card { border-radius:22px; padding:1.4rem 1.6rem 1.2rem; color:#fff; position:relative; overflow:hidden; }
-.jz-card .emo { font-family:'Baloo 2', sans-serif; font-size:3.4rem; font-weight:800; line-height:1; }
-.jz-card .ur { font-family:'Noto Nastaliq Urdu', serif; font-size:2.3rem; line-height:1.9; opacity:.95; }
-.jz-card .face { position:absolute; right:1.1rem; top:.6rem; font-size:4.6rem; opacity:.9; }
-.jz-card .conf { font-size:1.05rem; opacity:.95; margin-top:.2rem; }
-.jz-note { color:var(--slate); font-size:.92rem; }
-.jz-transcript { font-family:'Noto Nastaliq Urdu', serif; font-size:1.5rem; line-height:2.2; direction:rtl; text-align:right;
-                 background:#fff; border:1px solid var(--mist); border-radius:14px; padding:.6rem 1rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .jz-card { animation: jz-pop .35s ease-out; }
-  @keyframes jz-pop { from { transform:scale(.97); opacity:.4; } to { transform:none; opacity:1; } }
-}
-</style>
-""", unsafe_allow_html=True)
-
-st.markdown(
-    '<div class="jz-head"><span class="jz-title">Jazbaat</span><span class="jz-urdu">جذبات</span></div>'
-    '<p class="jz-sub">Type or speak a message in Roman Urdu – the way you write on WhatsApp – and see which '
-    'of seven emotions it carries, and which words gave it away.</p>', unsafe_allow_html=True)
-
+# --------------------------------------------------------------------------------------
+# Session state
+# --------------------------------------------------------------------------------------
 ss = st.session_state
 ss.setdefault("feedback", [])
 ss.setdefault("msg", "")
 
+# --------------------------------------------------------------------------------------
+# Design System – Global CSS
+# --------------------------------------------------------------------------------------
+GLOBAL_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;500;700&family=Baloo+2:wght@500;700;800&display=swap');
+
+:root {
+  --bg: #F8F5F0;
+  --ink: #1E1C2E;
+  --slate: #6E7889;
+  --accent: #A0695F;
+  --sage: #6B8F8A;
+  --surface: #FFFFFF;
+  --border: #E8E4DD;
+  --muted: #9B9AAA;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+}
+
+/* ---- Streamlit chrome ---- */
+html, body, [data-testid="stAppViewContainer"] {
+  background-color: var(--bg) !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  cursor: none !important;
+}
+#MainMenu, header[data-testid="stHeader"], footer,
+[data-testid="stToolbar"], [data-testid="stDecoration"],
+[data-testid="stStatusWidget"], .stDeployButton { display: none !important; }
+.main .block-container {
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+/* ---- Typography overrides ---- */
+h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', sans-serif !important; color: var(--ink) !important; }
+p, label, div, span { font-family: 'Plus Jakarta Sans', sans-serif; }
+[data-testid="stSidebar"] {
+  background: var(--surface) !important;
+  border-right: 1px solid var(--border) !important;
+}
+[data-testid="stSidebar"] * { font-family: 'Plus Jakarta Sans', sans-serif !important; }
+[data-testid="stSidebar"] .stRadio label { font-size: 0.95rem !important; color: var(--ink) !important; }
+[data-testid="stSidebar"] h3 { font-size: 1rem !important; font-weight: 700 !important; }
+
+/* ---- Streamlit app elements ---- */
+.stTextArea textarea {
+  background: var(--surface) !important;
+  border: 1.5px solid var(--border) !important;
+  border-radius: var(--radius-md) !important;
+  font-family: 'Baloo 2', sans-serif !important;
+  font-size: 1.05rem !important;
+  color: var(--ink) !important;
+  padding: 1rem !important;
+  transition: border-color 0.2s, box-shadow 0.2s !important;
+}
+.stTextArea textarea:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(160,105,95,0.12) !important;
+  outline: none !important;
+}
+.stTextArea label { font-size: 0.82rem !important; font-weight: 600 !important; color: var(--muted) !important; letter-spacing: 0.06em !important; text-transform: uppercase !important; }
+button[kind="primary"] {
+  background: var(--accent) !important;
+  border-radius: 100px !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 0.95rem !important;
+  letter-spacing: 0.01em !important;
+  border: none !important;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s !important;
+}
+button[kind="primary"]:hover {
+  background: #8B5A51 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 20px rgba(160,105,95,0.35) !important;
+}
+button[kind="secondary"] {
+  border-radius: 100px !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-weight: 500 !important;
+  font-size: 0.85rem !important;
+  border-color: var(--border) !important;
+  color: var(--slate) !important;
+  transition: all 0.2s !important;
+}
+button[kind="secondary"]:hover { border-color: var(--accent) !important; color: var(--accent) !important; }
+.stTabs [data-baseweb="tab-list"] {
+  gap: 4px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 0 !important;
+  margin-bottom: 1.5rem !important;
+}
+.stTabs [data-baseweb="tab"] {
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0 !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-weight: 500 !important;
+  font-size: 0.95rem !important;
+  color: var(--slate) !important;
+  padding: 0.65rem 1.3rem !important;
+  transition: color 0.2s !important;
+}
+.stTabs [aria-selected="true"] {
+  color: var(--accent) !important;
+  border-bottom: 2px solid var(--accent) !important;
+  font-weight: 700 !important;
+}
+.stDataFrame { border-radius: var(--radius-md) !important; overflow: hidden !important; border: 1px solid var(--border) !important; }
+.stAlert { border-radius: var(--radius-md) !important; }
+.stCaption { color: var(--muted) !important; font-size: 0.82rem !important; }
+.stDownloadButton button { border-radius: 100px !important; font-family: 'Plus Jakarta Sans', sans-serif !important; }
+.stToggle { accent-color: var(--accent) !important; }
+.stSelectbox [data-baseweb="select"] > div { border-radius: var(--radius-md) !important; border-color: var(--border) !important; }
+
+/* ---- Custom cursor ---- */
+* { cursor: none !important; }
+#jz-cursor-dot {
+  position: fixed; top: 0; left: 0;
+  width: 8px; height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99999;
+  will-change: transform;
+  transform: translate3d(-20px, -20px, 0);
+}
+#jz-cursor-ring {
+  position: fixed; top: 0; left: 0;
+  width: 36px; height: 36px;
+  border: 1.5px solid rgba(160,105,95,0.55);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99998;
+  will-change: transform;
+  transform: translate3d(-30px, -30px, 0);
+  transition: width 0.3s ease, height 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+}
+#jz-cursor-ring.hovering {
+  width: 54px; height: 54px;
+  border-color: var(--accent);
+  background: rgba(160,105,95,0.07);
+}
+
+/* ---- Scroll progress ---- */
+#jz-progress {
+  position: fixed; top: 0; left: 0;
+  height: 2px; width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--sage));
+  z-index: 99997;
+  pointer-events: none;
+}
+
+/* ---- Splash ---- */
+#jz-splash {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 99990;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+#jz-splash-logo { width: 68px; height: 68px; }
+#jz-splash-logo path {
+  stroke-dasharray: 500;
+  stroke-dashoffset: 500;
+  animation: drawLogo 1.1s cubic-bezier(0.4,0,0.2,1) forwards 0.15s;
+}
+@keyframes drawLogo { to { stroke-dashoffset: 0; } }
+#jz-splash-word {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 2.2rem; font-weight: 800; color: var(--ink);
+  opacity: 0; transform: translateY(10px);
+  animation: splashUp 0.45s ease forwards 0.65s;
+}
+#jz-splash-urdu {
+  font-family: 'Noto Nastaliq Urdu', serif;
+  font-size: 1.25rem; color: var(--slate);
+  opacity: 0; direction: rtl;
+  animation: splashFade 0.4s ease forwards 1.05s;
+}
+#jz-splash-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); opacity: 0;
+  animation: splashFade 0.3s ease forwards 1.5s, dotLoop 1s ease-in-out 1.5s infinite alternate;
+}
+@keyframes splashUp { to { opacity: 1; transform: translateY(0); } }
+@keyframes splashFade { to { opacity: 1; } }
+@keyframes dotLoop { to { opacity: 0.25; transform: scale(0.7); } }
+
+/* ---- Hero ---- */
+.jz-hero {
+  min-height: 100vh;
+  display: flex; align-items: center;
+  padding: 7rem 5vw 5rem;
+  position: relative; overflow: hidden;
+  background: var(--bg);
+  --mouse-x: 50%; --mouse-y: 42%;
+}
+.jz-hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 55% 55% at var(--mouse-x) var(--mouse-y), rgba(160,105,95,0.08) 0%, transparent 70%);
+  pointer-events: none;
+  transition: background 0.25s ease;
+}
+.jz-noise {
+  position: absolute; inset: 0; opacity: 0.028; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.jz-hero-inner {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4rem; align-items: center;
+  max-width: 1300px; margin: 0 auto; width: 100%;
+}
+.jz-hero-content { opacity: 0; transform: translateY(28px); }
+.jz-badge {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  background: rgba(160,105,95,0.09); color: var(--accent);
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase; padding: 0.4rem 0.9rem;
+  border-radius: 100px; margin-bottom: 1.6rem;
+}
+.jz-badge::before {
+  content: ''; width: 6px; height: 6px;
+  background: var(--accent); border-radius: 50%;
+  animation: badgePulse 2.2s ease-in-out infinite;
+}
+@keyframes badgePulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.35; transform:scale(0.75); }
+}
+.jz-headline {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: clamp(2.9rem, 5.2vw, 5rem) !important;
+  font-weight: 800 !important; line-height: 1.08 !important;
+  color: var(--ink) !important; letter-spacing: -0.025em !important;
+  margin: 0 0 0.7rem !important;
+}
+.jz-scramble { color: var(--accent); }
+.jz-urdu-line {
+  font-family: 'Noto Nastaliq Urdu', serif;
+  font-size: 1.45rem; color: var(--sage);
+  line-height: 2.1; direction: rtl; margin: 0 0 1rem !important;
+}
+.jz-hero-body {
+  font-size: 1.08rem; color: var(--slate);
+  line-height: 1.72; max-width: 48ch; margin: 0 0 2.2rem !important;
+}
+.jz-cta {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: var(--accent); color: #fff;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1rem; font-weight: 700;
+  padding: 0.9rem 2rem; border-radius: 100px;
+  border: none; text-decoration: none;
+  box-shadow: 0 4px 22px rgba(160,105,95,0.38);
+  will-change: transform;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.jz-cta:hover { background: #8B5A51; box-shadow: 0 7px 30px rgba(160,105,95,0.48); color:#fff; text-decoration:none; }
+.jz-secondary-link {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  color: var(--slate); font-size: 0.88rem; font-weight: 500;
+  margin-left: 1.4rem; text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+}
+.jz-secondary-link:hover { color: var(--ink); border-bottom-color: var(--ink); text-decoration:none; }
+
+/* ---- Hero Visual ---- */
+.jz-hero-visual {
+  position: relative; display: flex;
+  justify-content: center; align-items: center;
+  opacity: 0; transform: translateX(32px);
+}
+.jz-tilt-card {
+  position: relative; width: 400px; height: 490px;
+  transform-style: preserve-3d;
+  border-radius: var(--radius-lg);
+  transform: perspective(1200px);
+  flex-shrink: 0;
+}
+.jz-card-bg-blob {
+  position: absolute; inset: 24px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(160,105,95,0.28) 0%, rgba(107,143,138,0.22) 100%);
+  filter: blur(32px);
+  transform: translateZ(-18px) scale(0.98);
+}
+.jz-card-phone {
+  position: absolute; inset: 0;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(232,228,221,0.8);
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(30,28,46,0.13), 0 4px 16px rgba(30,28,46,0.06);
+  transform: translateZ(0);
+  padding: 2rem 1.8rem;
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.jz-phone-title {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 1.45rem; font-weight: 800; color: var(--ink);
+}
+.jz-phone-title span { color: var(--accent); }
+.jz-phone-label {
+  font-size: 0.72rem; font-weight: 700; color: var(--muted);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.jz-phone-input-box {
+  background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: var(--radius-md); padding: 0.9rem 1rem;
+  font-family: 'Baloo 2', sans-serif; font-size: 0.98rem;
+  color: var(--ink); line-height: 1.65;
+}
+.jz-phone-detect-btn {
+  background: var(--accent); color: #fff;
+  border: none; border-radius: 100px;
+  padding: 0.6rem 1.3rem;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.88rem; font-weight: 600;
+  align-self: flex-start;
+  box-shadow: 0 4px 14px rgba(160,105,95,0.3);
+  display: inline-block;
+}
+.jz-card-floating {
+  position: absolute; bottom: -1.8rem; right: -1.8rem;
+  background: var(--surface); border-radius: var(--radius-md);
+  padding: 1.1rem 1.4rem;
+  box-shadow: 0 14px 40px rgba(30,28,46,0.15);
+  border: 1px solid var(--border);
+  transform: translateZ(42px);
+  min-width: 170px; display: flex; flex-direction: column; gap: 0.25rem;
+  z-index: 10;
+}
+.jz-floating-emoji { font-size: 1.9rem; line-height: 1; }
+.jz-floating-name { font-size: 1rem; font-weight: 800; color: var(--ink); line-height: 1.1; }
+.jz-floating-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1rem; color: var(--sage); direction: rtl; line-height: 1.8; }
+.jz-floating-conf { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+.jz-floating-track {
+  height: 4px; background: var(--border);
+  border-radius: 100px; overflow: hidden; margin-top: 0.4rem;
+}
+.jz-floating-fill { height: 100%; background: linear-gradient(90deg, #D4A843, #E8C06A); border-radius: 100px; width: 94%; }
+
+/* ---- Floating emotion pills ---- */
+.jz-pill {
+  position: absolute;
+  font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.05rem;
+  color: var(--ink);
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(232,228,221,0.8);
+  border-radius: 100px;
+  padding: 0.38rem 0.95rem;
+  pointer-events: none; opacity: 0.65;
+  animation: floatPill ease-in-out infinite alternate;
+  direction: rtl; white-space: nowrap;
+}
+.jz-pill-1 { top: 6%; left: -4%; animation-duration: 7s; animation-delay: 0s; }
+.jz-pill-2 { top: 20%; right: -7%; animation-duration: 9.5s; animation-delay: -1.5s; }
+.jz-pill-3 { bottom: 32%; left: -5%; animation-duration: 8.5s; animation-delay: -3.5s; }
+.jz-pill-4 { bottom: 14%; right: -3%; animation-duration: 11s; animation-delay: -0.8s; }
+.jz-pill-5 { top: 50%; left: -2%; animation-duration: 10.5s; animation-delay: -5.5s; }
+@keyframes floatPill {
+  0% { transform: translateY(0) rotate(-1.5deg); }
+  100% { transform: translateY(-18px) rotate(1.5deg); }
+}
+
+/* ---- Section base ---- */
+.jz-section-wrap { padding: 6rem 5vw; }
+.jz-section-inner { max-width: 1300px; margin: 0 auto; }
+.jz-section-label {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem;
+}
+.jz-section-title {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: clamp(1.9rem, 3.2vw, 2.8rem) !important;
+  font-weight: 800 !important; color: var(--ink) !important;
+  letter-spacing: -0.02em !important; line-height: 1.1 !important;
+  margin: 0 0 0.9rem !important;
+}
+.jz-section-sub {
+  font-size: 1.03rem; color: var(--slate);
+  line-height: 1.72; max-width: 54ch; margin: 0 0 2.8rem !important;
+}
+
+/* ---- How it works ---- */
+.jz-steps {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem;
+}
+.jz-step-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 2.1rem 1.9rem;
+  position: relative; overflow: hidden;
+  transform-style: preserve-3d;
+  transition: box-shadow 0.3s ease;
+}
+.jz-step-card:hover { box-shadow: 0 20px 50px rgba(30,28,46,0.09); }
+.jz-step-num {
+  position: absolute; top: 1.4rem; right: 1.6rem;
+  font-size: 4.2rem; font-weight: 800;
+  color: var(--ink); opacity: 0.045; line-height: 1;
+}
+.jz-step-icon { font-size: 2.1rem; margin-bottom: 1.1rem; display: block; }
+.jz-step-card h3 {
+  font-size: 1.1rem !important; font-weight: 700 !important;
+  color: var(--ink) !important; margin: 0 0 0.55rem !important;
+}
+.jz-step-card p { font-size: 0.93rem; color: var(--slate); line-height: 1.65; margin: 0 !important; }
+.jz-step-accent {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 3px; background: linear-gradient(90deg, var(--accent), var(--sage));
+  transform: scaleX(0); transform-origin: left; transition: transform 0.4s ease;
+}
+.jz-step-card:hover .jz-step-accent { transform: scaleX(1); }
+
+/* ---- Stats strip ---- */
+.jz-stats-wrap { background: var(--ink); padding: 4.5rem 5vw; }
+.jz-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 2rem; max-width: 1300px; margin: 0 auto;
+}
+.jz-stat { text-align: center; display: flex; flex-direction: column; gap: 0.3rem; }
+.jz-stat-num {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: clamp(2.1rem, 3.2vw, 3rem);
+  font-weight: 800; color: #fff; line-height: 1;
+}
+.jz-stat-label { font-size: 0.82rem; font-weight: 500; color: rgba(255,255,255,0.46); letter-spacing: 0.03em; }
+.jz-stat-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.9rem; color: rgba(107,143,138,0.75); direction: rtl; line-height: 1.9; }
+
+/* ---- App section ---- */
+.jz-app-divider {
+  display: flex; align-items: center; gap: 1.4rem;
+  padding: 5rem 5vw 1rem; max-width: 1300px; margin: 0 auto;
+}
+.jz-divider-line { flex: 1; height: 1px; background: var(--border); }
+.jz-divider-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#jz-app-section { padding: 0 5vw 6rem; max-width: 1300px; margin: 0 auto; }
+.jz-app-header { margin-bottom: 2rem; padding-top: 2rem; }
+.jz-app-title {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  font-weight: 800; color: var(--ink);
+  display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap;
+}
+.jz-app-title-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.3rem; color: var(--slate); line-height: 1.6; }
+.jz-app-sub { font-size: 0.95rem; color: var(--slate); line-height: 1.65; margin-top: 0.4rem; }
+
+/* ---- Result section ---- */
+.jz-result-section { animation: resultIn 0.4s cubic-bezier(0.4,0,0.2,1); margin-top: 1.5rem; }
+@keyframes resultIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.jz-result-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4rem; }
+.jz-emo-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1.8rem;
+  border-left-width: 4px;
+}
+.jz-emo-card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.2rem; }
+.jz-emo-info { display: flex; flex-direction: column; gap: 0.2rem; }
+.jz-emo-face { font-size: 2.8rem; line-height: 1; margin-bottom: 0.4rem; }
+.jz-emo-name { font-size: 1.75rem; font-weight: 800; color: var(--ink); line-height: 1; }
+.jz-emo-urdu { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.4rem; color: var(--slate); line-height: 1.9; direction: rtl; }
+.jz-emo-card-meta { font-size: 0.77rem; color: var(--muted); font-weight: 500; border-top: 1px solid var(--border); padding-top: 0.9rem; }
+.jz-ring-wrap { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
+.jz-ring { width: 88px; height: 88px; transform: rotate(-90deg); }
+.jz-ring-track { fill: none; stroke: var(--border); stroke-width: 7; }
+.jz-ring-fill { fill: none; stroke-width: 7; stroke-linecap: round; }
+.jz-ring-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.05rem; font-weight: 800; color: var(--ink);
+}
+.jz-bubble-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1.5rem 1.7rem; margin-top: 1rem;
+}
+.jz-bubble-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.8rem; }
+.jz-bubble-text { font-family: 'Baloo 2', sans-serif; font-size: 1.05rem; line-height: 2.2; color: var(--ink); word-break: break-word; }
+.jz-word { padding: 0.1rem 0.22rem; border-radius: 5px; }
+.jz-word--hi { transition: background 0.3s; }
+.jz-bubble-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.8rem; line-height: 1.55; }
+.jz-bars-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1.8rem;
+}
+.jz-bars-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.2rem; }
+.jz-bars { display: flex; flex-direction: column; gap: 0.85rem; }
+.jz-bar-row { display: grid; grid-template-columns: 96px 1fr 42px; align-items: center; gap: 0.75rem; }
+.jz-bar-row--active .jz-bar-en { font-weight: 700; color: var(--ink) !important; }
+.jz-bar-label { display: flex; align-items: center; gap: 0.4rem; overflow: hidden; min-width: 0; }
+.jz-bar-em { font-size: 0.95rem; flex-shrink: 0; }
+.jz-bar-en { font-size: 0.84rem; color: var(--slate); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jz-bar-track { height: 7px; background: var(--border); border-radius: 100px; overflow: hidden; }
+.jz-bar-fill { height: 100%; border-radius: 100px; width: 0; }
+.jz-bar-pct { font-size: 0.78rem; color: var(--slate); font-weight: 600; text-align: right; }
+
+/* ---- Footer ---- */
+.jz-footer {
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 2.5rem 5vw; text-align: center;
+  display: flex; flex-direction: column; gap: 0.4rem;
+}
+.jz-footer-brand { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--ink); }
+.jz-footer-brand span { color: var(--accent); }
+.jz-footer-meta { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+.jz-footer-links { display: flex; gap: 1.2rem; justify-content: center; margin-top: 0.4rem; }
+.jz-footer-links a { font-size: 0.82rem; color: var(--slate); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+.jz-footer-links a:hover { color: var(--accent); }
+
+/* ---- Responsive ---- */
+@media (max-width: 1024px) {
+  .jz-hero-inner { grid-template-columns: 1fr; }
+  .jz-hero-visual { display: none; }
+  .jz-steps { grid-template-columns: 1fr; gap: 1rem; }
+  .jz-stats { grid-template-columns: repeat(2, 1fr); }
+  .jz-result-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .jz-hero { padding: 5rem 1.5rem 3rem; }
+  .jz-section-wrap { padding: 4rem 1.5rem; }
+  .jz-stats-wrap { padding: 3rem 1.5rem; }
+  .jz-stats { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  #jz-app-section { padding: 0 1.5rem 4rem; }
+  .jz-tilt-card { width: 320px; height: 400px; }
+}
+</style>
+"""
+
+# --------------------------------------------------------------------------------------
+# Landing page HTML
+# --------------------------------------------------------------------------------------
+LANDING_HTML = """
+<div id="jz-cursor-dot"></div>
+<div id="jz-cursor-ring"></div>
+<div id="jz-progress"></div>
+
+<div id="jz-splash">
+  <svg id="jz-splash-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 20C12 14.477 16.477 10 22 10H50C55.523 10 60 14.477 60 20V40C60 45.523 55.523 50 50 50H38L28 62V50H22C16.477 50 12 45.523 12 40V20Z"
+          stroke="#A0695F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="27" cy="30" r="3.2" fill="#A0695F"/>
+    <circle cx="36" cy="30" r="3.2" fill="#A0695F"/>
+    <circle cx="45" cy="30" r="3.2" fill="#A0695F"/>
+  </svg>
+  <div id="jz-splash-word">Jazbaat</div>
+  <div id="jz-splash-urdu">جذبات</div>
+  <div id="jz-splash-dot"></div>
+</div>
+
+<section class="jz-hero">
+  <div class="jz-noise"></div>
+  <div class="jz-hero-inner">
+
+    <div class="jz-hero-content">
+      <div class="jz-badge">Roman Urdu &middot; 7 Emotions &middot; 96.6% Accurate</div>
+      <h1 class="jz-headline">
+        <span class="jz-scramble" data-text="Jazbaat">Jazbaat</span><br>
+        reads every<br>emotion
+      </h1>
+      <p class="jz-urdu-line">الفاظ کے پیچھے چھپے جذبات</p>
+      <p class="jz-hero-body">Type in Roman Urdu — the way you text on WhatsApp — and discover the emotion hiding in your words. Powered by a fine-tuned XLM-RoBERTa model trained on 28K messages.</p>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.6rem;">
+        <button class="jz-cta" onclick="document.getElementById('jz-app-section').scrollIntoView({behavior:'smooth'})">
+          Try Jazbaat &rarr;
+        </button>
+        <a class="jz-secondary-link" href="https://github.com/ebbad-dev/jazbaat" target="_blank">View on GitHub &#8599;</a>
+      </div>
+    </div>
+
+    <div class="jz-hero-visual">
+      <div class="jz-pill jz-pill-1">غصہ</div>
+      <div class="jz-pill jz-pill-2">خوف</div>
+      <div class="jz-pill jz-pill-3">محبت</div>
+      <div class="jz-pill jz-pill-4">حیرت</div>
+      <div class="jz-pill jz-pill-5">اداسی</div>
+
+      <div class="jz-tilt-card" data-tilt data-tilt-max="10" data-tilt-speed="420"
+           data-tilt-glare="true" data-tilt-max-glare="0.1" data-tilt-scale="1.02">
+        <div class="jz-card-bg-blob"></div>
+        <div class="jz-card-phone">
+          <div class="jz-phone-title">Jaz<span>baat</span></div>
+          <div class="jz-phone-label">Roman Urdu Input</div>
+          <div class="jz-phone-input-box">yaar aaj bohat khush hoon, result bohat acha aya 😄</div>
+          <div class="jz-phone-detect-btn">Detect Emotion</div>
+        </div>
+        <div class="jz-card-floating">
+          <div class="jz-floating-emoji">😄</div>
+          <div class="jz-floating-name">Happy</div>
+          <div class="jz-floating-urdu">خوشی</div>
+          <div class="jz-floating-conf">94.2% confident</div>
+          <div class="jz-floating-track"><div class="jz-floating-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="jz-section-wrap" style="background:var(--bg);">
+  <div class="jz-section-inner">
+    <div class="jz-section-label">The process</div>
+    <h2 class="jz-section-title">How it works</h2>
+    <p class="jz-section-sub">From a WhatsApp-style message to a full emotion breakdown in under a second.</p>
+    <div class="jz-steps">
+      <div class="jz-step-card" data-tilt data-tilt-max="5" data-tilt-speed="600" data-tilt-glare="false">
+        <div class="jz-step-num">01</div>
+        <span class="jz-step-icon">✍️</span>
+        <h3>Type in Roman Urdu</h3>
+        <p>Write exactly how you text — no keyboard switch needed. Mixed English words, emojis, all fine.</p>
+        <div class="jz-step-accent"></div>
+      </div>
+      <div class="jz-step-card" data-tilt data-tilt-max="5" data-tilt-speed="600" data-tilt-glare="false">
+        <div class="jz-step-num">02</div>
+        <span class="jz-step-icon">🧠</span>
+        <h3>XLM-RoBERTa reads it</h3>
+        <p>Fine-tuned on 28,000 human-annotated Roman Urdu messages. Understands slang, emojis, mixed text.</p>
+        <div class="jz-step-accent"></div>
+      </div>
+      <div class="jz-step-card" data-tilt data-tilt-max="5" data-tilt-speed="600" data-tilt-glare="false">
+        <div class="jz-step-num">03</div>
+        <span class="jz-step-icon">💡</span>
+        <h3>See the emotion + why</h3>
+        <p>Get the predicted emotion, confidence score, and word-level explainability — which words gave it away.</p>
+        <div class="jz-step-accent"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="jz-stats-wrap">
+  <div class="jz-stats">
+    <div class="jz-stat">
+      <span class="jz-stat-num" data-count="7">7</span>
+      <span class="jz-stat-label">Emotions Detected</span>
+      <span class="jz-stat-urdu">جذبات</span>
+    </div>
+    <div class="jz-stat">
+      <span class="jz-stat-num" data-count="96.6" data-suffix="%">96.6%</span>
+      <span class="jz-stat-label">Test Accuracy</span>
+      <span class="jz-stat-urdu">درستگی</span>
+    </div>
+    <div class="jz-stat">
+      <span class="jz-stat-num" data-count="28" data-suffix="K">28K</span>
+      <span class="jz-stat-label">Training Messages</span>
+      <span class="jz-stat-urdu">پیغامات</span>
+    </div>
+    <div class="jz-stat">
+      <span class="jz-stat-num" style="font-size:1.6rem;letter-spacing:-0.01em;">Roman</span>
+      <span class="jz-stat-label">Urdu Native Model</span>
+      <span class="jz-stat-urdu">رومن اردو</span>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:1300px;margin:0 auto;">
+  <div class="jz-app-divider">
+    <div class="jz-divider-line"></div>
+    <div class="jz-divider-label">Try it yourself</div>
+    <div class="jz-divider-line"></div>
+  </div>
+</div>
+"""
+
+# --------------------------------------------------------------------------------------
+# JS Initialisation (loaded after landing HTML is in the DOM)
+# --------------------------------------------------------------------------------------
+INIT_SCRIPT = """
+<script>
+(function() {
+  if (window._jzInited) return;
+  window._jzInited = true;
+
+  function loadScript(src, cb) {
+    var s = document.createElement('script');
+    s.src = src; s.async = false;
+    s.onload = cb || function(){};
+    s.onerror = function(){ if(cb) cb(); };
+    document.head.appendChild(s);
+  }
+
+  loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js', function() {
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js', function() {
+      loadScript('https://unpkg.com/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js', function() {
+        loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js', function() {
+          init();
+        });
+      });
+    });
+  });
+
+  function init() {
+    // ---- 1. Splash (use sessionStorage so it only plays on first load) ----
+    var splash = document.getElementById('jz-splash');
+    if (splash) {
+      var already = sessionStorage.getItem('_jz_splash');
+      if (already) {
+        splash.style.display = 'none';
+        revealHero(0);
+      } else {
+        sessionStorage.setItem('_jz_splash', '1');
+        setTimeout(function() {
+          splash.style.transition = 'opacity 0.52s ease, transform 0.52s ease';
+          splash.style.opacity = '0';
+          splash.style.transform = 'scale(1.03)';
+          setTimeout(function() {
+            if (splash.parentNode) splash.parentNode.removeChild(splash);
+          }, 540);
+        }, 2400);
+        revealHero(2600);
+      }
+    } else {
+      revealHero(0);
+    }
+
+    // ---- 2. Hero content fade-in ----
+    function revealHero(delay) {
+      setTimeout(function() {
+        var hc = document.querySelector('.jz-hero-content');
+        var hv = document.querySelector('.jz-hero-visual');
+        if (hc) {
+          hc.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
+          hc.style.opacity = '1'; hc.style.transform = 'translateY(0)';
+        }
+        if (hv) {
+          setTimeout(function() {
+            hv.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
+            hv.style.opacity = '1'; hv.style.transform = 'translateX(0)';
+          }, 150);
+        }
+      }, delay);
+    }
+
+    // ---- 3. Custom cursor ----
+    var dot = document.getElementById('jz-cursor-dot');
+    var ring = document.getElementById('jz-cursor-ring');
+    if (dot && ring) {
+      var mx = -100, my = -100, rx = -100, ry = -100;
+      document.addEventListener('mousemove', function(e) {
+        mx = e.clientX; my = e.clientY;
+        dot.style.transform = 'translate3d(' + (mx - 4) + 'px,' + (my - 4) + 'px,0)';
+      });
+      function lerp(a, b, n) { return a + (b - a) * n; }
+      function animCursor() {
+        rx = lerp(rx, mx, 0.11); ry = lerp(ry, my, 0.11);
+        ring.style.transform = 'translate3d(' + (rx - 18) + 'px,' + (ry - 18) + 'px,0)';
+        requestAnimationFrame(animCursor);
+      }
+      animCursor();
+      document.addEventListener('mouseover', function(e) {
+        if (e.target && e.target.closest) {
+          if (e.target.closest('a,button,.jz-cta,[data-tilt],.stButton')) ring.classList.add('hovering');
+        }
+      });
+      document.addEventListener('mouseout', function(e) {
+        if (e.target && e.target.closest) {
+          if (e.target.closest('a,button,.jz-cta,[data-tilt],.stButton')) ring.classList.remove('hovering');
+        }
+      });
+    }
+
+    // ---- 4. Text scramble ----
+    var scrambleEl = document.querySelector('.jz-scramble');
+    if (scrambleEl) {
+      var originalText = scrambleEl.getAttribute('data-text') || scrambleEl.textContent;
+      var chars = 'ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz';
+      var frame = 0, total = 30;
+      function doScramble() {
+        if (frame >= total) { scrambleEl.textContent = originalText; return; }
+        var progress = frame / total;
+        var revealed = Math.floor(progress * originalText.length);
+        var out = '';
+        for (var i = 0; i < originalText.length; i++) {
+          out += (i < revealed) ? originalText[i] : chars[Math.floor(Math.random() * chars.length)];
+        }
+        scrambleEl.textContent = out; frame++;
+        setTimeout(doScramble, 36);
+      }
+      var splashAlready = sessionStorage.getItem('_jz_splash');
+      setTimeout(doScramble, splashAlready ? 400 : 2850);
+    }
+
+    // ---- 5. Mouse-reactive hero gradient ----
+    var hero = document.querySelector('.jz-hero');
+    if (hero) {
+      document.addEventListener('mousemove', function(e) {
+        hero.style.setProperty('--mouse-x', (e.clientX / window.innerWidth * 100).toFixed(1) + '%');
+        hero.style.setProperty('--mouse-y', (e.clientY / window.innerHeight * 100).toFixed(1) + '%');
+      });
+    }
+
+    // ---- 6. Magnetic CTA ----
+    var cta = document.querySelector('.jz-cta');
+    if (cta) {
+      cta.addEventListener('mousemove', function(e) {
+        var r = cta.getBoundingClientRect();
+        var dx = (e.clientX - (r.left + r.width / 2)) * 0.26;
+        var dy = (e.clientY - (r.top + r.height / 2)) * 0.26;
+        cta.style.transition = 'transform 0.09s ease,background 0.2s,box-shadow 0.2s';
+        cta.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+      });
+      cta.addEventListener('mouseleave', function() {
+        cta.style.transition = 'transform 0.48s cubic-bezier(0.34,1.56,0.64,1),background 0.2s,box-shadow 0.2s';
+        cta.style.transform = 'translate3d(0,0,0)';
+      });
+    }
+
+    // ---- 7. vanilla-tilt ----
+    if (typeof VanillaTilt !== 'undefined') {
+      VanillaTilt.init(document.querySelectorAll('.jz-tilt-card'), { max:10, speed:420, glare:true, 'max-glare':0.1, scale:1.02 });
+      VanillaTilt.init(document.querySelectorAll('.jz-step-card[data-tilt]'), { max:5, speed:600, glare:false, scale:1.01 });
+    }
+
+    // ---- 8. Lenis smooth scroll ----
+    if (typeof Lenis !== 'undefined') {
+      var lenis = new Lenis({ duration: 1.25, easing: function(t){ return 1 - Math.pow(1-t, 4); } });
+      function raf(t) { lenis.raf(t); requestAnimationFrame(raf); }
+      requestAnimationFrame(raf);
+    }
+
+    // ---- 9. GSAP ScrollTrigger ----
+    if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+      gsap.registerPlugin(ScrollTrigger);
+
+      gsap.from('.jz-step-card', {
+        scrollTrigger: { trigger: '.jz-steps', start: 'top 82%' },
+        y: 38, opacity: 0, duration: 0.65, stagger: 0.12, ease: 'power2.out'
+      });
+
+      gsap.from('.jz-stat', {
+        scrollTrigger: {
+          trigger: '.jz-stats-wrap', start: 'top 85%',
+          onEnter: function() {
+            document.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
+              var target = parseFloat(el.getAttribute('data-count'));
+              var suffix = el.getAttribute('data-suffix') || '';
+              var isDecimal = target % 1 !== 0;
+              var dur = 1600, startT = null;
+              function countUp(ts) {
+                if (!startT) startT = ts;
+                var prog = Math.min((ts - startT) / dur, 1);
+                var eased = 1 - Math.pow(1 - prog, 3);
+                el.textContent = (isDecimal ? (eased * target).toFixed(1) : Math.floor(eased * target)) + suffix;
+                if (prog < 1) requestAnimationFrame(countUp);
+              }
+              requestAnimationFrame(countUp);
+            });
+          }
+        },
+        y: 18, opacity: 0, duration: 0.5, stagger: 0.08
+      });
+
+      var pb = document.getElementById('jz-progress');
+      if (pb) {
+        ScrollTrigger.create({
+          start: 'top top', end: 'bottom bottom',
+          onUpdate: function(self) { pb.style.width = (self.progress * 100) + '%'; }
+        });
+      }
+
+      gsap.from('.jz-app-header', {
+        scrollTrigger: { trigger: '#jz-app-section', start: 'top 88%' },
+        y: 22, opacity: 0, duration: 0.6, ease: 'power2.out'
+      });
+    }
+  }
+})();
+</script>
+"""
+
+# --------------------------------------------------------------------------------------
+# Sidebar
+# --------------------------------------------------------------------------------------
 with st.sidebar:
-    st.subheader("Model")
-    model_name = st.radio("Prediction model", list(MODELS), index=0, label_visibility="collapsed",
-                          captions=["Best accuracy (96.6% on the test set)", "Fast backup (91.9% on the test set)"])
+    st.markdown('<div style="padding:1rem 0 0.5rem;"><span style="font-family:\'Baloo 2\',sans-serif;font-size:1.3rem;font-weight:800;color:#1E1C2E;">Jaz<span style=\'color:#A0695F\'>baat</span></span></div>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.82rem;color:#9B9AAA;margin:0 0 1rem;">Roman Urdu Emotion AI</p>', unsafe_allow_html=True)
     st.divider()
-    st.subheader("Your feedback")
-    feedback_slot = st.container()          # filled at the end of the script, after any new rating
+    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#9B9AAA;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Model</p>', unsafe_allow_html=True)
+    model_name = st.radio(
+        "Prediction model", list(MODELS), index=0, label_visibility="collapsed",
+        captions=["Best accuracy (96.6%)", "Fast backup (91.9%)"]
+    )
     st.divider()
-    st.caption("Machine Learning Fundamentals (AIC354), COMSATS Lahore  \n"
-               "Ebbad Ur Rehman (FA24-BSE-032)  \nInstructor: Dr. Rao Muhammad Adeel Nawab")
-    st.caption(f"[Model on Hugging Face](https://huggingface.co/{MODEL_ID})")
+    st.markdown('<p style="font-size:0.82rem;font-weight:700;color:#9B9AAA;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 0.5rem;">Feedback</p>', unsafe_allow_html=True)
+    feedback_slot = st.container()
+    st.divider()
+    st.markdown(
+        '<p style="font-size:0.78rem;color:#9B9AAA;line-height:1.6;">'
+        'ML Fundamentals (AIC354)<br>COMSATS Lahore<br>'
+        '<strong style="color:#6E7889;">Ebbad Ur Rehman</strong> (FA24-BSE-032)<br>'
+        'Dr. Rao Muhammad Adeel Nawab</p>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        f'<p style="font-size:0.78rem;color:#9B9AAA;margin-top:0.4rem;">'
+        f'<a href="https://huggingface.co/{MODEL_ID}" target="_blank" style="color:#A0695F;text-decoration:none;">'
+        f'Model on Hugging Face &#8599;</a> &nbsp;·&nbsp; '
+        f'<a href="https://jazbaat.streamlit.app/" target="_blank" style="color:#A0695F;text-decoration:none;">'
+        f'Live App &#8599;</a></p>',
+        unsafe_allow_html=True
+    )
 
 
 def get_proba_fn():
-    """Return the chosen model; fall back to TF-IDF if the transformer cannot load (e.g. out of memory)."""
     if model_name == "Fine-tuned XLM-RoBERTa":
         try:
             load_transformer()
             return proba_transformer, model_name
         except Exception as e:
-            st.warning(f"The transformer could not be loaded ({type(e).__name__}), so the TF-IDF model is used instead.")
+            st.warning(f"Transformer failed to load ({type(e).__name__}), using TF-IDF instead.")
     return proba_tfidf, "TF-IDF + Logistic Regression"
 
 
+# --------------------------------------------------------------------------------------
+# New result renderer
+# --------------------------------------------------------------------------------------
 def render_result(text, key_prefix):
     proba_fn, used = get_proba_fn()
     start = time.time()
@@ -309,69 +1182,167 @@ def render_result(text, key_prefix):
         base, pred, words, drops = explain(text, proba_fn)
     elapsed = time.time() - start
     label = LABELS[pred]
-    name, urdu, face, colour = META[label]
+    name, urdu_name, face, colour = META[label]
+    conf_pct = int(base[pred] * 100)
 
-    left, right = st.columns([1.05, 1], gap="large")
-    with left:
-        st.markdown(
-            f'<div class="jz-card" style="background:{colour}"><div class="face">{face}</div>'
-            f'<div class="emo">{name}</div><div class="ur">{urdu}</div>'
-            f'<div class="conf">{base[pred]:.0%} confident ({used})</div></div>', unsafe_allow_html=True)
-        st.write("")
-        top = max(drops.values()) if drops else 0
-        spans = []
-        for i, w in enumerate(words):
-            d = drops.get(i, 0)
-            if top > 0 and d > 0.02:
-                alpha = int(40 + 110 * min(1.0, d / top))
-                spans.append(f'<span class="w" style="background:{colour}{alpha:02x}" '
-                             f'title="−{d:.0%} without this word">{html.escape(w)}</span>')
-            else:
-                spans.append(html.escape(w))
-        st.markdown(f'<div class="jz-bubble">{" ".join(spans)}</div>', unsafe_allow_html=True)
-        st.markdown('<p class="jz-note">Highlighted words pushed the model towards this emotion: removing them '
-                    'lowers its probability the most.</p>', unsafe_allow_html=True)
-    with right:
-        df = pd.DataFrame({"Emotion": [META[l][0] for l in LABELS], "Probability": base,
-                           "colour": [META[l][3] for l in LABELS]})
-        chart = alt.Chart(df).mark_bar(cornerRadiusEnd=6, height=24).encode(
-            x=alt.X("Probability:Q", axis=alt.Axis(format="%", title=None), scale=alt.Scale(domain=[0, 1])),
-            y=alt.Y("Emotion:N", sort=None, title=None, axis=alt.Axis(labelFontSize=14)),
-            color=alt.Color("colour:N", scale=None),
-            tooltip=[alt.Tooltip("Emotion:N"), alt.Tooltip("Probability:Q", format=".1%")],
-        ).properties(height=300)
-        st.altair_chart(chart, width="stretch")
-        st.caption(f"Predicted in {elapsed * 1000:.0f} ms (including the word explanation).")
+    # SVG ring
+    radius = 40
+    circ = 2 * math.pi * radius
+    offset = circ * (1 - base[pred])
 
-    # feedback
+    # Probability bars HTML
+    bars_html = ""
+    for i, l in enumerate(LABELS):
+        en, ur, em, col = META[l]
+        pct = int(base[i] * 100)
+        active_cls = " jz-bar-row--active" if l == label else ""
+        bars_html += (
+            f'<div class="jz-bar-row{active_cls}">'
+            f'<div class="jz-bar-label">'
+            f'<span class="jz-bar-em">{em}</span>'
+            f'<span class="jz-bar-en">{en}</span>'
+            f'</div>'
+            f'<div class="jz-bar-track">'
+            f'<div class="jz-bar-fill" style="background:{col};" data-width="{pct}%"></div>'
+            f'</div>'
+            f'<span class="jz-bar-pct">{pct}%</span>'
+            f'</div>'
+        )
+
+    # Word highlight spans
+    top_drop = max(drops.values()) if drops else 0
+    spans = []
+    for i, w in enumerate(words):
+        d = drops.get(i, 0)
+        if top_drop > 0 and d > 0.02:
+            alpha = int(40 + 115 * min(1.0, d / top_drop))
+            spans.append(
+                f'<span class="jz-word jz-word--hi" style="background:{colour}{alpha:02x}" '
+                f'title="Removing this word drops confidence by {d:.0%}">{html.escape(w)}</span>'
+            )
+        else:
+            spans.append(f'<span class="jz-word">{html.escape(w)}</span>')
+
+    result_html = f"""
+<div class="jz-result-section" id="jz-res-{key_prefix}">
+  <div class="jz-result-grid">
+    <div>
+      <div class="jz-emo-card" style="border-left-color:{colour};">
+        <div class="jz-emo-card-top">
+          <div class="jz-emo-info">
+            <div class="jz-emo-face">{face}</div>
+            <div class="jz-emo-name">{name}</div>
+            <div class="jz-emo-urdu">{urdu_name}</div>
+          </div>
+          <div class="jz-ring-wrap">
+            <svg class="jz-ring" viewBox="0 0 100 100">
+              <circle class="jz-ring-track" cx="50" cy="50" r="{radius}"/>
+              <circle class="jz-ring-fill" cx="50" cy="50" r="{radius}"
+                      stroke="{colour}"
+                      stroke-dasharray="{circ:.2f}"
+                      stroke-dashoffset="{circ:.2f}"
+                      data-offset="{offset:.2f}"/>
+            </svg>
+            <div class="jz-ring-label">{conf_pct}%</div>
+          </div>
+        </div>
+        <div class="jz-emo-card-meta">
+          Model: {used} &nbsp;&middot;&nbsp; {elapsed * 1000:.0f}&thinsp;ms
+        </div>
+      </div>
+      <div class="jz-bubble-card">
+        <div class="jz-bubble-title">Why this emotion?</div>
+        <div class="jz-bubble-text">{" ".join(spans)}</div>
+        <div class="jz-bubble-note">Highlighted words had the most impact on the prediction. Hover any word to see the confidence drop.</div>
+      </div>
+    </div>
+    <div>
+      <div class="jz-bars-card">
+        <div class="jz-bars-title">All emotion scores</div>
+        <div class="jz-bars">{bars_html}</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){{
+  var c = document.getElementById('jz-res-{key_prefix}');
+  if (!c) return;
+  setTimeout(function(){{
+    c.querySelectorAll('.jz-bar-fill').forEach(function(b){{
+      b.style.transition = 'width 0.9s cubic-bezier(0.4,0,0.2,1)';
+      b.style.width = b.getAttribute('data-width');
+    }});
+    var ring = c.querySelector('.jz-ring-fill');
+    if (ring) {{
+      ring.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(0.4,0,0.2,1)';
+      ring.style.strokeDashoffset = ring.getAttribute('data-offset');
+    }}
+  }}, 120);
+}})();
+</script>
+"""
+    st.markdown(result_html, unsafe_allow_html=True)
+
+    # Feedback
     c1, c2, c3 = st.columns([1, 1, 2])
     if c1.button("👍 Correct", key=f"{key_prefix}_ok"):
         ss.feedback.append({"message": text, "predicted": label, "correct": label, "model": used})
         st.toast("Thanks – saved as correct.")
     wrong = c2.toggle("👎 Wrong", key=f"{key_prefix}_wrong")
     if wrong:
-        right_label = c3.selectbox("What is the right emotion?", LABELS, key=f"{key_prefix}_fix",
-                                   format_func=lambda l: f"{META[l][2]} {META[l][0]}")
+        right_label = c3.selectbox(
+            "What is the right emotion?", LABELS,
+            key=f"{key_prefix}_fix",
+            format_func=lambda l: f"{META[l][2]} {META[l][0]}"
+        )
         if c3.button("Save correction", key=f"{key_prefix}_save"):
             ss.feedback.append({"message": text, "predicted": label, "correct": right_label, "model": used})
             st.toast("Thanks – correction saved.")
 
 
-tab_type, tab_voice, tab_bulk, tab_about = st.tabs(["✍️ Type", "🎙️ Speak", "📋 Many messages", "ℹ️ How it works"])
+# --------------------------------------------------------------------------------------
+# Inject CSS + Landing page HTML
+# --------------------------------------------------------------------------------------
+st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
+st.markdown(LANDING_HTML, unsafe_allow_html=True)
 
-# ---- Type ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
+# App section anchor + header
+# --------------------------------------------------------------------------------------
+st.markdown(
+    '<div id="jz-app-section" style="scroll-margin-top:1rem;">'
+    '<div class="jz-app-header">'
+    '<div class="jz-app-title">Jazbaat <span class="jz-app-title-urdu">جذبات</span></div>'
+    '<div class="jz-app-sub">Type or speak in Roman Urdu — the way you text on WhatsApp — and see the emotion, the confidence, and which words gave it away.</div>'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+# --------------------------------------------------------------------------------------
+# App tabs
+# --------------------------------------------------------------------------------------
+ss.setdefault("typed_text", None)
+ss.setdefault("voice", None)
+
+tab_type, tab_voice, tab_bulk, tab_about = st.tabs(["✍️  Type", "🎙️  Speak", "📋  Many messages", "ℹ️  How it works"])
+
+# ---- Type ----
 with tab_type:
     def use_example(t):
         ss.msg = t
         ss.typed_go = True
 
-    st.write("Try an example:")
+    st.write("**Try an example:**")
     cols = st.columns(4)
     for i, ex in enumerate(EXAMPLES):
-        cols[i % 4].button(ex if len(ex) < 34 else ex[:32] + "…", key=f"ex{i}", on_click=use_example, args=(ex,),
-                           width="stretch")
-    text = st.text_area("Your message in Roman Urdu", key="msg", height=90,
-                        placeholder="e.g. yaar aaj bohat bura din tha, kuch acha nahi hua")
+        label_text = ex if len(ex) < 34 else ex[:32] + "…"
+        cols[i % 4].button(label_text, key=f"ex{i}", on_click=use_example, args=(ex,), use_container_width=True)
+
+    text = st.text_area(
+        "Your message in Roman Urdu", key="msg", height=100,
+        placeholder="e.g. yaar aaj bohat bura din tha, kuch acha nahi hua"
+    )
     go = st.button("Detect emotion", type="primary")
     if (go or ss.pop("typed_go", False)) and text.strip():
         ss.typed_text = text.strip()
@@ -380,14 +1351,12 @@ with tab_type:
     if ss.get("typed_text"):
         render_result(ss.typed_text, "typed")
 
-# ---- Speak --------------------------------------------------------------------------
+# ---- Speak ----
 with tab_voice:
     if not groq_key():
-        st.info("Voice input needs a Groq API key. Add `GROQ_API_KEY` in the app's Secrets on Streamlit Cloud "
-                "(Settings → Secrets). Typing still works without it.")
+        st.info("Voice input needs a Groq API key. Add `GROQ_API_KEY` in Secrets on Streamlit Cloud (Settings → Secrets). Typing still works without it.")
     else:
-        st.write("Record a short sentence in Urdu (or upload a WhatsApp voice note). Whisper writes it down, "
-                 "it is converted to Roman Urdu, and the emotion model reads it.")
+        st.write("Record a short sentence in Urdu (or upload a WhatsApp voice note). Whisper transcribes it, an LLM converts it to Roman Urdu, and Jazbaat reads the emotion.")
         audio = st.audio_input("Record") if hasattr(st, "audio_input") else None
         upload = st.file_uploader("…or upload an audio file", type=["wav", "mp3", "m4a", "ogg", "opus", "webm", "flac"])
         source = audio or upload
@@ -399,17 +1368,25 @@ with tab_voice:
                     roman = to_roman_urdu(raw)
                 ss.voice = {"raw": raw, "roman": roman}
             except Exception as e:
-                st.error(f"{e}. Check the Groq key and try a shorter clip, or type the sentence in the Type tab.")
+                st.error(f"{e}. Check the Groq key and try a shorter clip, or type in the Type tab.")
         if ss.get("voice"):
-            st.markdown("**What Whisper heard**")
-            st.markdown(f'<div class="jz-transcript">{html.escape(ss.voice["raw"])}</div>', unsafe_allow_html=True)
-            st.markdown(f"**In Roman Urdu:** {ss.voice['roman']}")
+            st.markdown(
+                f'<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:1rem 1.4rem;margin:0.5rem 0;">'
+                f'<div style="font-size:0.72rem;font-weight:700;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:0.5rem;">Whisper heard</div>'
+                f'<div style="font-family:\'Noto Nastaliq Urdu\',serif;font-size:1.4rem;line-height:2.1;direction:rtl;text-align:right;">{html.escape(ss.voice["raw"])}</div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+            st.markdown(
+                f'<div style="font-size:0.9rem;color:var(--slate);margin:0.4rem 0 0.8rem;">'
+                f'<strong>Roman Urdu:</strong> {html.escape(ss.voice["roman"])}</div>',
+                unsafe_allow_html=True
+            )
             render_result(ss.voice["roman"], "voice")
 
-# ---- Many messages ------------------------------------------------------------------
+# ---- Many messages ----
 with tab_bulk:
-    st.write(f"Paste up to {MAX_BULK} messages – comments under a YouTube video, a WhatsApp group export, "
-             "customer reviews – one per line, or upload a CSV file.")
+    st.write(f"Paste up to {MAX_BULK} messages — one per line — or upload a CSV. Great for analysing a WhatsApp group export, YouTube comments, or customer feedback.")
     pasted = st.text_area("Messages (one per line)", height=160, key="bulk_text")
     csv_file = st.file_uploader("…or upload a CSV file", type=["csv"], key="bulk_csv")
     messages = [l.strip() for l in pasted.split("\n") if l.strip()]
@@ -422,43 +1399,63 @@ with tab_bulk:
         msgs = messages[:MAX_BULK]
         with st.spinner(f"Reading {len(msgs)} messages…"):
             P = proba_fn(msgs)
-        ss.bulk = pd.DataFrame({"Message": msgs,
-                                "Emotion": [META[LABELS[i]][0] for i in P.argmax(1)],
-                                "Confidence": P.max(1).round(3)})
+        ss.bulk = pd.DataFrame({
+            "Message": msgs,
+            "Emotion": [META[LABELS[i]][0] for i in P.argmax(1)],
+            "Urdu": [META[LABELS[i]][1] for i in P.argmax(1)],
+            "Confidence": P.max(1).round(3),
+        })
         ss.bulk_model = used
     if ss.get("bulk") is not None:
         res = ss.bulk
-        counts = res["Emotion"].value_counts().reindex([META[l][0] for l in LABELS], fill_value=0).reset_index()
+        counts = (res["Emotion"].value_counts()
+                  .reindex([META[l][0] for l in LABELS], fill_value=0)
+                  .reset_index())
         counts.columns = ["Emotion", "Messages"]
         counts["colour"] = [META[l][3] for l in LABELS]
         counts["Share"] = counts["Messages"] / counts["Messages"].sum()
         top = counts.sort_values("Messages", ascending=False).iloc[0]
-        st.markdown(f"**{len(res)} messages** – the most common emotion is **{top['Emotion']}** "
-                    f"({top['Share']:.0%}). Model: {ss.bulk_model}.")
-        chart = alt.Chart(counts).mark_bar(cornerRadiusEnd=6, height=24).encode(
-            x=alt.X("Messages:Q", title="Number of messages"),
-            y=alt.Y("Emotion:N", sort=None, title=None),
-            color=alt.Color("colour:N", scale=None),
-            tooltip=["Emotion", "Messages", alt.Tooltip("Share:Q", format=".0%")]).properties(height=280)
-        st.altair_chart(chart, width="stretch")
-        st.dataframe(res, width="stretch", hide_index=True)
-        st.download_button("Download results (CSV)", res.to_csv(index=False).encode(), "jazbaat_results.csv", "text/csv")
+        st.markdown(
+            f'<p style="font-size:1rem;color:var(--ink);margin:0 0 1rem;">'
+            f'<strong>{len(res)} messages</strong> — most common emotion: '
+            f'<strong style="color:var(--accent);">{top["Emotion"]}</strong> ({top["Share"]:.0%}). '
+            f'Model: {ss.bulk_model}.</p>',
+            unsafe_allow_html=True
+        )
+        chart = (
+            alt.Chart(counts)
+            .mark_bar(cornerRadiusEnd=6, height=22)
+            .encode(
+                x=alt.X("Messages:Q", title="Messages"),
+                y=alt.Y("Emotion:N", sort=None, title=None, axis=alt.Axis(labelFontSize=13)),
+                color=alt.Color("colour:N", scale=None),
+                tooltip=["Emotion", "Messages", alt.Tooltip("Share:Q", format=".0%")],
+            )
+            .properties(height=280)
+        )
+        st.altair_chart(chart, use_container_width=True)
+        st.dataframe(res, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download results (CSV)",
+            res.to_csv(index=False).encode(),
+            "jazbaat_results.csv", "text/csv"
+        )
 
-# ---- How it works -------------------------------------------------------------------
+# ---- How it works ----
 with tab_about:
     st.markdown("""
 **The problem.** Most Pakistanis write Urdu online in English letters, with no fixed spelling and mixed with
 English (*khush / khushh / khuch*). Emotion models trained on English cannot read it.
 
-**The data.** RUEmoCorp (2026), 28,002 human-annotated Roman-Urdu messages in 7 emotions – 27,914 after removing
+**The data.** RUEmoCorp (2026), 28,002 human-annotated Roman-Urdu messages in 7 emotions — 27,914 after removing
 duplicates and empty messages, split 80 / 10 / 10 (stratified) into training, validation and testing sets.
 
-**What was compared** (same testing data for every model):
+**What was compared** (same test data for every model):
 """)
     results_path = os.path.join(os.path.dirname(__file__), "results.json")
     if os.path.exists(results_path):
         R = json.load(open(results_path, encoding="utf-8"))
-        st.dataframe(pd.DataFrame(R["table"]), width="stretch", hide_index=True)
+        st.dataframe(pd.DataFrame(R["table"]), use_container_width=True, hide_index=True)
         if R.get("note"):
             st.caption(R["note"])
     st.markdown("""
@@ -470,12 +1467,42 @@ probability the most are highlighted.
 **Limits.** The test messages were labelled by the same team that labelled the training data (agreement between
 annotators: Fleiss' κ = 0.66), so accuracy on other people's messages will be lower. Sarcasm and the line between
 anger and disgust are the hardest cases.
+
+**Demo.** Live app at [jazbaat.streamlit.app](https://jazbaat.streamlit.app/) — Model at
+[Hugging Face](https://huggingface.co/Ebbad73/jazbaat-xlmr-roman-urdu-emotion)
 """)
 
+# Close the app section div
+st.markdown("</div>", unsafe_allow_html=True)
 
-# ---- Sidebar feedback summary (drawn last so it includes ratings made in this run) ---
+# --------------------------------------------------------------------------------------
+# Footer
+# --------------------------------------------------------------------------------------
+st.markdown("""
+<div class="jz-footer">
+  <div class="jz-footer-brand">Jaz<span>baat</span> &nbsp;·&nbsp; <span style="font-family:'Noto Nastaliq Urdu',serif;font-size:1rem;font-weight:400;color:#9B9AAA;">جذبات</span></div>
+  <div class="jz-footer-meta">Machine Learning Fundamentals (AIC354) · COMSATS University Islamabad, Lahore Campus<br>Ebbad Ur Rehman (FA24-BSE-032) · Instructor: Dr. Rao Muhammad Adeel Nawab</div>
+  <div class="jz-footer-links">
+    <a href="https://jazbaat.streamlit.app/" target="_blank">Live App</a>
+    <a href="https://huggingface.co/Ebbad73/jazbaat-xlmr-roman-urdu-emotion" target="_blank">Hugging Face Model</a>
+    <a href="https://github.com/ebbad-dev/jazbaat" target="_blank">GitHub</a>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------------------
+# JS init (injected after all HTML is in the DOM)
+# --------------------------------------------------------------------------------------
+st.markdown(INIT_SCRIPT, unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------------------
+# Sidebar feedback summary
+# --------------------------------------------------------------------------------------
 with feedback_slot:
-    st.write(f"{len(ss.feedback)} prediction(s) rated in this session.")
+    st.write(f"{len(ss.feedback)} prediction(s) rated this session.")
     if ss.feedback:
-        st.download_button("Download feedback (CSV)", pd.DataFrame(ss.feedback).to_csv(index=False).encode(),
-                           "jazbaat_feedback.csv", "text/csv")
+        st.download_button(
+            "Download feedback (CSV)",
+            pd.DataFrame(ss.feedback).to_csv(index=False).encode(),
+            "jazbaat_feedback.csv", "text/csv"
+        )
