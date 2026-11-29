@@ -477,7 +477,7 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
   gap: 4rem; align-items: center;
   max-width: 1300px; margin: 0 auto; width: 100%;
 }
-.jz-hero-content { opacity: 0; transform: translateY(28px); }
+.jz-hero-content { opacity: 1; transform: translateY(0); }
 .jz-badge {
   display: inline-flex; align-items: center; gap: 0.45rem;
   background: rgba(160,105,95,0.09); color: var(--accent);
@@ -536,7 +536,7 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-hero-visual {
   position: relative; display: flex;
   justify-content: center; align-items: center;
-  opacity: 0; transform: translateX(32px);
+  opacity: 1; transform: translateX(0);
 }
 .jz-tilt-card {
   position: relative; width: 400px; height: 490px;
@@ -1097,19 +1097,22 @@ INIT_JS = """
       pw.requestAnimationFrame(raf);
     }
 
-    // ---- GSAP ScrollTrigger ----
+    // ---- GSAP ScrollTrigger (animate TO visible — never hide first) ----
     var gsap = pw.gsap, ST = pw.ScrollTrigger;
     if (gsap && ST) {
       gsap.registerPlugin(ST);
 
-      gsap.from(pd.querySelectorAll('.jz-step-card'), {
-        scrollTrigger: { trigger: pd.querySelector('.jz-steps'), start: 'top 82%', scroller: pw.document.documentElement },
-        y:38, opacity:0, duration:0.65, stagger:0.12, ease:'power2.out'
+      // Set starting state without hiding (content visible by default via CSS)
+      gsap.set(pd.querySelectorAll('.jz-step-card'), { y: 38, opacity: 0 });
+      gsap.to(pd.querySelectorAll('.jz-step-card'), {
+        scrollTrigger: { trigger: pd.querySelector('.jz-steps'), start: 'top 82%' },
+        y: 0, opacity: 1, duration: 0.65, stagger: 0.12, ease: 'power2.out'
       });
 
-      gsap.from(pd.querySelectorAll('.jz-stat'), {
+      gsap.set(pd.querySelectorAll('.jz-stat'), { y: 18, opacity: 0 });
+      gsap.to(pd.querySelectorAll('.jz-stat'), {
         scrollTrigger: {
-          trigger: pd.querySelector('.jz-stats-wrap'), start:'top 85%', scroller: pw.document.documentElement,
+          trigger: pd.querySelector('.jz-stats-wrap'), start: 'top 85%',
           onEnter: function() {
             pd.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
               var target = parseFloat(el.getAttribute('data-count'));
@@ -1125,22 +1128,25 @@ INIT_JS = """
             });
           }
         },
-        y:18, opacity:0, duration:0.5, stagger:0.08
+        y: 0, opacity: 1, duration: 0.5, stagger: 0.08
       });
 
       var pb = pd.getElementById('jz-progress');
       if (pb) {
         ST.create({
-          scroller: pw.document.documentElement,
-          start:'top top', end:'bottom bottom',
+          start: 'top top', end: 'bottom bottom',
           onUpdate: function(self){ pb.style.width=(self.progress*100)+'%'; }
         });
       }
 
-      gsap.from(pd.querySelector('.jz-app-header'), {
-        scrollTrigger: { trigger: pd.getElementById('jz-app-section'), start:'top 88%', scroller: pw.document.documentElement },
-        y:22, opacity:0, duration:0.6, ease:'power2.out'
-      });
+      var appHdr = pd.querySelector('.jz-app-header');
+      if (appHdr) {
+        gsap.set(appHdr, { y: 22, opacity: 0 });
+        gsap.to(appHdr, {
+          scrollTrigger: { trigger: pd.getElementById('jz-app-section'), start: 'top 88%' },
+          y: 0, opacity: 1, duration: 0.6, ease: 'power2.out'
+        });
+      }
     }
   }
 })();
