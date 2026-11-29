@@ -929,6 +929,61 @@ LANDING_HTML = """
 INIT_SCRIPT = """
 <script>
 (function() {
+
+  /* =========================================================
+     PHASE 1 — Splash & hero reveal (NO CDN dependency).
+     Runs on every script execution so Streamlit re-renders
+     don't leave the splash stuck on screen.
+     ========================================================= */
+  function dismissSplash() {
+    var splash = document.getElementById('jz-splash');
+    if (!splash) { revealHero(0); return; }
+    var already = sessionStorage.getItem('_jz_splash');
+    if (already) {
+      splash.style.display = 'none';
+      revealHero(0);
+    } else {
+      sessionStorage.setItem('_jz_splash', '1');
+      setTimeout(function() {
+        splash.style.transition = 'opacity 0.52s ease, transform 0.52s ease';
+        splash.style.opacity = '0';
+        splash.style.transform = 'scale(1.03)';
+        setTimeout(function() {
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 540);
+      }, 2400);
+      revealHero(2600);
+    }
+    // Absolute failsafe — splash gone by 5 s no matter what
+    setTimeout(function() {
+      var s = document.getElementById('jz-splash');
+      if (s) { s.style.opacity = '0'; setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 300); }
+    }, 5000);
+  }
+
+  function revealHero(delay) {
+    setTimeout(function() {
+      var hc = document.querySelector('.jz-hero-content');
+      var hv = document.querySelector('.jz-hero-visual');
+      if (hc) {
+        hc.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
+        hc.style.opacity = '1'; hc.style.transform = 'translateY(0)';
+      }
+      if (hv) {
+        setTimeout(function() {
+          hv.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
+          hv.style.opacity = '1'; hv.style.transform = 'translateX(0)';
+        }, 150);
+      }
+    }, delay);
+  }
+
+  dismissSplash();
+
+  /* =========================================================
+     PHASE 2 — CDN-dependent enhancements.
+     Guard prevents double-init on Streamlit re-renders.
+     ========================================================= */
   if (window._jzInited) return;
   window._jzInited = true;
 
@@ -936,7 +991,7 @@ INIT_SCRIPT = """
     var s = document.createElement('script');
     s.src = src; s.async = false;
     s.onload = cb || function(){};
-    s.onerror = function(){ if(cb) cb(); };
+    s.onerror = function(){ if(cb) cb(); };   // skip gracefully on CDN fail
     document.head.appendChild(s);
   }
 
@@ -944,54 +999,13 @@ INIT_SCRIPT = """
     loadScript('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js', function() {
       loadScript('https://unpkg.com/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js', function() {
         loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js', function() {
-          init();
+          initEnhancements();
         });
       });
     });
   });
 
-  function init() {
-    // ---- 1. Splash (use sessionStorage so it only plays on first load) ----
-    var splash = document.getElementById('jz-splash');
-    if (splash) {
-      var already = sessionStorage.getItem('_jz_splash');
-      if (already) {
-        splash.style.display = 'none';
-        revealHero(0);
-      } else {
-        sessionStorage.setItem('_jz_splash', '1');
-        setTimeout(function() {
-          splash.style.transition = 'opacity 0.52s ease, transform 0.52s ease';
-          splash.style.opacity = '0';
-          splash.style.transform = 'scale(1.03)';
-          setTimeout(function() {
-            if (splash.parentNode) splash.parentNode.removeChild(splash);
-          }, 540);
-        }, 2400);
-        revealHero(2600);
-      }
-    } else {
-      revealHero(0);
-    }
-
-    // ---- 2. Hero content fade-in ----
-    function revealHero(delay) {
-      setTimeout(function() {
-        var hc = document.querySelector('.jz-hero-content');
-        var hv = document.querySelector('.jz-hero-visual');
-        if (hc) {
-          hc.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
-          hc.style.opacity = '1'; hc.style.transform = 'translateY(0)';
-        }
-        if (hv) {
-          setTimeout(function() {
-            hv.style.transition = 'opacity 0.75s ease, transform 0.75s ease';
-            hv.style.opacity = '1'; hv.style.transform = 'translateX(0)';
-          }, 150);
-        }
-      }, delay);
-    }
-
+  function initEnhancements() {
     // ---- 3. Custom cursor ----
     var dot = document.getElementById('jz-cursor-dot');
     var ring = document.getElementById('jz-cursor-ring');
