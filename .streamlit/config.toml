@@ -1,9 +1,23 @@
 [theme]
-primaryColor = "#A0695F"
-backgroundColor = "#F8F5F0"
-secondaryBackgroundColor = "#EDE8E1"
-textColor = "#1E1C2E"
-font = "sans serif"
+base = "light"
+primaryColor = "#1A1916"
+backgroundColor = "#F7F6F3"
+secondaryBackgroundColor = "#EFEDE8"
+textColor = "#1A1916"
+linkColor = "#B4532A"
+linkUnderline = false
+borderColor = "#E6E4DF"
+dataframeBorderColor = "#E6E4DF"
+dataframeHeaderBackgroundColor = "#F7F6F3"
+showWidgetBorder = true
+baseRadius = "10px"
+buttonRadius = "10px"
+baseFontSize = 15
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap, sans-serif"
+headingFont = "Instrument Serif:https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap, serif"
+headingFontWeights = 400
+codeFont = "Geist Mono:https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap, monospace"
+chartCategoricalColors = ["#C2513D", "#6E8B3D", "#7158A6", "#C8901E", "#7C8591", "#3F74B5", "#B84D7F"]
 
 [server]
 headless = true
