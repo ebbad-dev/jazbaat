@@ -775,6 +775,85 @@ button[kind="secondary"]:hover { border-color: var(--accent) !important; color: 
 .jz-footer-links a { font-size: 0.82rem; color: var(--slate); text-decoration: none; font-weight: 500; transition: color 0.2s; }
 .jz-footer-links a:hover { color: var(--accent); }
 
+/* ---- Scroll Animation System ----
+   .jz-anim is added to <body> by JS once it's ready.
+   Without JS: everything stays fully visible (safe fallback).
+   With JS: elements start hidden, then get .jz-in when they scroll into view.
+   ---------------------------------------------------------------- */
+
+/* Step cards */
+.jz-anim .jz-step-card {
+  opacity: 0;
+  transform: translateY(38px);
+  transition: opacity 0.6s cubic-bezier(0.22,1,0.36,1), transform 0.6s cubic-bezier(0.22,1,0.36,1);
+}
+.jz-anim .jz-step-card:nth-child(2) { transition-delay: 0.14s; }
+.jz-anim .jz-step-card:nth-child(3) { transition-delay: 0.28s; }
+.jz-anim .jz-step-card.jz-in { opacity: 1; transform: translateY(0); }
+
+/* Stats strip */
+.jz-anim .jz-stat {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+.jz-anim .jz-stat:nth-child(2) { transition-delay: 0.1s; }
+.jz-anim .jz-stat:nth-child(3) { transition-delay: 0.2s; }
+.jz-anim .jz-stat:nth-child(4) { transition-delay: 0.3s; }
+.jz-anim .jz-stat.jz-in { opacity: 1; transform: translateY(0); }
+
+/* Section text reveal */
+.jz-anim .jz-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+.jz-anim .jz-reveal.jz-in { opacity: 1; transform: translateY(0); }
+
+/* App header */
+.jz-anim .jz-app-header {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.6s cubic-bezier(0.22,1,0.36,1), transform 0.6s cubic-bezier(0.22,1,0.36,1);
+}
+.jz-anim .jz-app-header.jz-in { opacity: 1; transform: translateY(0); }
+
+/* Stats counter pulse on appear */
+@keyframes jzStatPop {
+  0%   { transform: scale(0.88); }
+  60%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.jz-stat.jz-in .jz-stat-num { animation: jzStatPop 0.55s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+
+/* Section divider slide-in */
+@keyframes jzDividerIn {
+  from { opacity: 0; transform: scaleX(0); }
+  to   { opacity: 1; transform: scaleX(1); }
+}
+.jz-anim .jz-divider-line {
+  transform-origin: center;
+  animation: none;
+}
+.jz-anim .jz-reveal-divider {
+  opacity: 0;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  transform: translateY(10px);
+}
+.jz-anim .jz-reveal-divider.jz-in { opacity: 1; transform: translateY(0); }
+
+/* Step card hover — extra glow */
+.jz-step-card {
+  transition: box-shadow 0.3s ease, transform 0.3s ease !important;
+}
+.jz-step-card:hover {
+  box-shadow: 0 20px 50px rgba(160,105,95,0.13), 0 4px 16px rgba(30,28,46,0.07) !important;
+  transform: translateY(-3px) !important;
+}
+
+/* Smooth scroll globally */
+html { scroll-behavior: smooth; }
+
 /* ---- Responsive ---- */
 @media (max-width: 1024px) {
   .jz-hero-inner { grid-template-columns: 1fr; }
@@ -866,9 +945,9 @@ LANDING_HTML = """
 
 <div class="jz-section-wrap" style="background:var(--bg);">
   <div class="jz-section-inner">
-    <div class="jz-section-label">The process</div>
-    <h2 class="jz-section-title">How it works</h2>
-    <p class="jz-section-sub">From a WhatsApp-style message to a full emotion breakdown in under a second.</p>
+    <div class="jz-section-label jz-reveal">The process</div>
+    <h2 class="jz-section-title jz-reveal">How it works</h2>
+    <p class="jz-section-sub jz-reveal">From a WhatsApp-style message to a full emotion breakdown in under a second.</p>
     <div class="jz-steps">
       <div class="jz-step-card" data-tilt data-tilt-max="5" data-tilt-speed="600" data-tilt-glare="false">
         <div class="jz-step-num">01</div>
@@ -921,7 +1000,7 @@ LANDING_HTML = """
 </div>
 
 <div style="max-width:1300px;margin:0 auto;">
-  <div class="jz-app-divider">
+  <div class="jz-app-divider jz-reveal-divider">
     <div class="jz-divider-line"></div>
     <div class="jz-divider-label">Try it yourself</div>
     <div class="jz-divider-line"></div>
@@ -1097,56 +1176,70 @@ INIT_JS = """
       pw.requestAnimationFrame(raf);
     }
 
-    // ---- GSAP ScrollTrigger (animate TO visible — never hide first) ----
-    var gsap = pw.gsap, ST = pw.ScrollTrigger;
-    if (gsap && ST) {
-      gsap.registerPlugin(ST);
+    // ---- IntersectionObserver scroll animations ----
+    // (Replaces GSAP ScrollTrigger which can't track Streamlit's scroll container)
+    // CSS adds opacity:0 + translateY via .jz-anim class; .jz-in class reveals them.
+    pd.body.classList.add('jz-anim');
 
-      // Set starting state without hiding (content visible by default via CSS)
-      gsap.set(pd.querySelectorAll('.jz-step-card'), { y: 38, opacity: 0 });
-      gsap.to(pd.querySelectorAll('.jz-step-card'), {
-        scrollTrigger: { trigger: pd.querySelector('.jz-steps'), start: 'top 82%' },
-        y: 0, opacity: 1, duration: 0.65, stagger: 0.12, ease: 'power2.out'
+    var io = new pw.IntersectionObserver(function(entries) {
+      entries.forEach(function(e) {
+        if (e.isIntersecting) {
+          e.target.classList.add('jz-in');
+          io.unobserve(e.target);
+        }
       });
+    }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
 
-      gsap.set(pd.querySelectorAll('.jz-stat'), { y: 18, opacity: 0 });
-      gsap.to(pd.querySelectorAll('.jz-stat'), {
-        scrollTrigger: {
-          trigger: pd.querySelector('.jz-stats-wrap'), start: 'top 85%',
-          onEnter: function() {
-            pd.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
-              var target = parseFloat(el.getAttribute('data-count'));
-              var suffix = el.getAttribute('data-suffix') || '';
-              var isDecimal = target%1!==0, dur=1600, startT=null;
-              function countUp(ts) {
-                if (!startT) startT=ts;
-                var prog = Math.min((ts-startT)/dur,1), eased = 1-Math.pow(1-prog,3);
-                el.textContent = (isDecimal?(eased*target).toFixed(1):Math.floor(eased*target))+suffix;
-                if (prog<1) pw.requestAnimationFrame(countUp);
-              }
-              pw.requestAnimationFrame(countUp);
-            });
-          }
-        },
-        y: 0, opacity: 1, duration: 0.5, stagger: 0.08
+    pd.querySelectorAll(
+      '.jz-step-card, .jz-stat, .jz-app-header, .jz-reveal, .jz-reveal-divider'
+    ).forEach(function(el) { io.observe(el); });
+
+    // ---- Counter animation (triggered when stat nums enter viewport) ----
+    var counterIO = new pw.IntersectionObserver(function(entries) {
+      entries.forEach(function(e) {
+        if (!e.isIntersecting) return;
+        var el = e.target;
+        var target = parseFloat(el.getAttribute('data-count'));
+        var suffix = el.getAttribute('data-suffix') || '';
+        var isDecimal = target % 1 !== 0, dur = 1600, startT = null;
+        function countUp(ts) {
+          if (!startT) startT = ts;
+          var prog = Math.min((ts - startT) / dur, 1);
+          var eased = 1 - Math.pow(1 - prog, 3);
+          el.textContent = (isDecimal ? (eased * target).toFixed(1) : Math.floor(eased * target)) + suffix;
+          if (prog < 1) pw.requestAnimationFrame(countUp);
+        }
+        pw.requestAnimationFrame(countUp);
+        counterIO.unobserve(el);
       });
+    }, { threshold: 0.4 });
+    pd.querySelectorAll('.jz-stat-num[data-count]').forEach(function(el) {
+      counterIO.observe(el);
+    });
 
-      var pb = pd.getElementById('jz-progress');
-      if (pb) {
-        ST.create({
-          start: 'top top', end: 'bottom bottom',
-          onUpdate: function(self){ pb.style.width=(self.progress*100)+'%'; }
-        });
-      }
-
-      var appHdr = pd.querySelector('.jz-app-header');
-      if (appHdr) {
-        gsap.set(appHdr, { y: 22, opacity: 0 });
-        gsap.to(appHdr, {
-          scrollTrigger: { trigger: pd.getElementById('jz-app-section'), start: 'top 88%' },
-          y: 0, opacity: 1, duration: 0.6, ease: 'power2.out'
-        });
-      }
+    // ---- Scroll progress bar (find Streamlit's real scroll container) ----
+    var pb = pd.getElementById('jz-progress');
+    if (pb) {
+      var scrollEl = (function() {
+        var candidates = [
+          pd.querySelector('.main'),
+          pd.querySelector('[data-testid="stMain"]'),
+          pd.querySelector('[data-testid="block-container"]'),
+          pd.documentElement
+        ];
+        for (var i = 0; i < candidates.length; i++) {
+          var c = candidates[i];
+          if (c && c.scrollHeight > c.clientHeight) return c;
+        }
+        return pw;
+      })();
+      (scrollEl === pw ? pw : scrollEl).addEventListener('scroll', function() {
+        var top = scrollEl === pw ? pw.scrollY : scrollEl.scrollTop;
+        var total = scrollEl === pw
+          ? pd.documentElement.scrollHeight - pw.innerHeight
+          : scrollEl.scrollHeight - scrollEl.clientHeight;
+        if (total > 0) pb.style.width = (top / total * 100) + '%';
+      });
     }
   }
 })();
