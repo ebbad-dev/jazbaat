@@ -94,3 +94,97 @@ def light_clean(text):
 # --------------------------------------------------------------------------------------
 # Models
 # --------------------------------------------------------------------------------------
+@st.cache_resource(show_spinner="Loading the fine-tuned XLM-RoBERTa model (about 1 minute the first time)…")
+def load_transformer():
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    torch.set_num_threads(max(1, os.cpu_count() or 1))
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL_ID)
+    model.eval()
+    order = [LABELS.index(model.config.id2label[i]) for i in range(len(LABELS))]
+    return tokenizer, model, order
+
+
+def _train_tfidf_fallback():
+    """Used only if the saved pipeline cannot be loaded (e.g. a scikit-learn version mismatch)."""
+    from huggingface_hub import hf_hub_download
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import train_test_split
+    from sklearn.pipeline import FeatureUnion, Pipeline
+    df = pd.read_csv(hf_hub_download(DATA_REPO, DATA_FILE, repo_type="dataset"))
+    df = df.rename(columns={"message": "Comment", "emotion_label": "Emotion"})[["Comment", "Emotion"]]
+    df["Emotion"] = df["Emotion"].astype(str).str.strip().str.lower().map(LABEL_MAP)
+    df = df.dropna().astype(str).drop_duplicates(subset=["Comment"])
+    df["Clean"] = df["Comment"].apply(clean_text)
+    df = df[df["Clean"].str.strip() != ""]
+    train, _ = train_test_split(df, test_size=0.2, random_state=42, stratify=df["Emotion"])
+    pipe = Pipeline([
+        ("tfidf", FeatureUnion([
+            ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2, max_features=20000, sublinear_tf=True)),
+            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2, max_features=30000, sublinear_tf=True)),
+        ])),
+        ("clf", LogisticRegression(max_iter=2000, random_state=42)),
+    ])
+    return pipe.fit(train["Clean"], train["Emotion"])
+
+
+@st.cache_resource(show_spinner="Loading the TF-IDF model…")
+def load_tfidf():
+    try:
+        if TFIDF_LOCAL:
+            path = TFIDF_LOCAL
+        else:
+            from huggingface_hub import hf_hub_download
+            path = hf_hub_download(MODEL_ID, TFIDF_FILE)
+        pipe = joblib.load(path)
+        source = "saved pipeline"
+    except Exception:
+        pipe, source = _train_tfidf_fallback(), "retrained at start-up"
+    order = [list(pipe.classes_).index(l) for l in LABELS]
+    return pipe, order, source
+
+
+def proba_transformer(texts, batch_size=32):
+    import torch
+    tokenizer, model, order = load_transformer()
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(texts), batch_size):
+            enc = tokenizer([light_clean(t) for t in texts[i:i + batch_size]], truncation=True,
+                            max_length=MAX_LEN, padding=True, return_tensors="pt")
+            probs = torch.softmax(model(**enc).logits, dim=-1).float().numpy()
+            reordered = np.zeros_like(probs)
+            reordered[:, order] = probs          # model index i -> LABELS position order[i]
+            out.append(reordered)
+    return np.vstack(out)
+
+
+def proba_tfidf(texts):
+    pipe, order, _ = load_tfidf()
+    return pipe.predict_proba([clean_text(t) for t in texts])[:, order]
+
+
+MODELS = {
+    "Fine-tuned XLM-RoBERTa": proba_transformer,
+    "TF-IDF + Logistic Regression": proba_tfidf,
+}
+
+
+def explain(text, proba_fn):
+    """Leave-one-word-out: how much does the predicted emotion's probability drop without each word?"""
+    words = str(text).split()
+    base = proba_fn([text])[0]
+    pred = int(np.argmax(base))
+    drops = {}
+    if 1 < len(words) <= MAX_EXPLAIN_WORDS:
+        variants = [" ".join(words[:i] + words[i + 1:]) for i in range(len(words))]
+        d = base[pred] - proba_fn(variants)[:, pred]
+        drops = {i: float(x) for i, x in enumerate(d)}
+    return base, pred, words, drops
+
+
+# --------------------------------------------------------------------------------------
+# Voice (Groq)
+# --------------------------------------------------------------------------------------
